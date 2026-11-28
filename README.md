@@ -152,6 +152,42 @@ for a few seconds and reconnects by themselves; accounts, messages and files are
 
 If the app says the server needs updating (or shows "Unknown command"), this is the fix.
 
+## Running the server on a rented server (Vultr, etc.)
+
+So it's up when your PC is off. Any small Linux server works; these steps are for Vultr.
+
+1. **Rent it.** On vultr.com: *Deploy* > *Cloud Compute (shared CPU)* > **Ubuntu 24.04 LTS**, the
+   smallest plan, a location near you and your friends. When it's ready, its page shows the
+   server's IP address and root password.
+2. **Stop the server on your PC** (close Campfire Server), so the two don't fight over your
+   DuckDNS name.
+3. **Upload your data** so everyone keeps their accounts and messages. In PowerShell on your PC
+   (the server program's folder is usually `%LOCALAPPDATA%\Programs\Campfire Server`):
+
+   ```
+   cd "$env:LOCALAPPDATA\Programs\Campfire Server"
+   scp campfire.db root@SERVER_IP:
+   scp -r campfire_files root@SERVER_IP:
+   ```
+
+   (Skip this for a brand-new server; add `--admin YourName` in the next step instead.)
+4. **Install.** Log in with `ssh root@SERVER_IP` and paste:
+
+   ```
+   curl -fsSL https://raw.githubusercontent.com/ShamanShade/CampFire_Client/main/tools/install_server.sh | bash -s -- --duckdns campfire-gh0st
+   ```
+
+   It installs Python, puts Campfire in `/opt/campfire`, moves your data into `/var/lib/campfire`,
+   opens port 55555 and runs it as a service that starts with the server and restarts if it
+   crashes. Within a few minutes your DuckDNS name points at the new server, so the app and
+   the website connect there with no changes. If you didn't upload a campfire.db, add
+   `--token YOUR_DUCKDNS_TOKEN`.
+5. If you turned on Vultr's own *Firewall* for the server, allow TCP port 55555 there too.
+
+**Updating it:** in the app, **Admin > Update server...** checks GitHub and installs the update
+(the server restarts; everyone reconnects in a few seconds). Running the install command again
+does the same. **Log:** `journalctl -u campfire -f`. **Restart:** `systemctl restart campfire`.
+
 ## New accounts: approval and invite codes
 
 By default a new name typed on the login screen makes an account that **waits for an admin to
@@ -516,6 +552,7 @@ python tests/test_games.py                # game detection + 'Playing ...' betwe
 python tests/test_https.py                # DuckDNS + certificate (stand-in Let's Encrypt), then the GitHub site over https
 QT_QPA_PLATFORM=offscreen python tests/test_netcheck.py           # fake router and reachability service
 QT_QPA_PLATFORM=offscreen python tests/test_login.py
+python tests/test_headless_update.py     # Admin > Update server... on a server without its window
 python tests/test_features_server.py      # sign-ups, replies, reactions, editing, typing, roles, private channels
 QT_QPA_PLATFORM=offscreen python tests/test_features_gui.py
 ```

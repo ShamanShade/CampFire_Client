@@ -80,7 +80,7 @@ except ImportError:
     SERVER_VERSION = "dev"
 # what this server understands; the app checks before using newer things
 FEATURES = ["profile", "admin_channels", "delete_msg", "saved_dms", "profiles", "gif_avatars", "web", "activity", "profile_style", "replies", "reactions",
-            "edit", "typing", "signup", "roles", "account"]
+            "edit", "typing", "signup", "roles", "account", "server_update"]
 
 
 def local_ip() -> str:
@@ -2178,6 +2178,35 @@ class Server:
             log.info("admin %s: %s", s.name, result)
             s.send({"t": "notice", "msg": result})
 
+    # -- updating the server from the app (a rented server has no server window)
+    async def admin_server_update(self, s, msg, reason):
+        import server_update
+        loop = asyncio.get_running_loop()
+        headless = getattr(self, "restart_after_update", None) is not None
+        m = server_update.mode()
+        if msg.get("action") != "install":
+            info = await loop.run_in_executor(None, server_update.check)
+            current = await loop.run_in_executor(None, server_update.describe)
+            s.send({"t": "server_update", "mode": m, "current": current,
+                    "available": bool(info.get("available")), "latest": info.get("latest", ""),
+                    "detail": info.get("detail", ""), "error": info.get("error", ""),
+                    "can_install": headless and m == "git"})
+            return
+        if not headless:
+            s.send({"t": "error", "msg": "Update this server with Update server in its server window"})
+            return
+        if m != "git":
+            s.send({"t": "error", "msg": "Only a server installed from GitHub (git) can update itself from the app"})
+            return
+        ok, out = await loop.run_in_executor(None, server_update.git_pull)
+        if not ok:
+            s.send({"t": "error", "msg": f"The update didn't work: {out[-300:]}"})
+            return
+        log.info("admin %s updated the server: %s", s.name, out.strip()[-200:])
+        s.send({"t": "notice", "msg": "Server updated - restarting, everyone reconnects in a few seconds"})
+        await asyncio.sleep(0.5)                    # let that message go out
+        loop.create_task(self.restart_after_update())
+
     # -- sign-ups
     async def admin_pending(self, s, msg, reason):
         s.send({"t": "pending", "names": self.store.pending_users()})
@@ -2730,7 +2759,8 @@ def parse_args(argv=None):
                     help="who can make an account: open, approval (an admin approves) or invite (code needed)")
     ap.add_argument("--duckdns", help="your DuckDNS name (e.g. campfire-shaman): gets a free https certificate")
     ap.add_argument("--duckdns-token", help="the token from duckdns.org (kept in the database)")
-    ap.add_argument("--duckdns-local", help="optional second DuckDNS name, pointed at this PC on the home network")
+    ap.add_argument("--duckdns-local", help="optional second DuckDNS name, pointed at this PC on the home network "
+                                            "('none' turns it off, e.g. on a rented server)")
     ap.add_argument("--certfile", help="TLS certificate (PEM) - enables TLS")
     ap.add_argument("--keyfile", help="TLS private key (PEM)")
     ap.add_argument("--admin", action="append", default=[], metavar="NAME",
@@ -2767,8 +2797,9 @@ async def start(args, port=None):
         server.store.set_setting("duck_name", certs.duck_name(args.duckdns))
     if getattr(args, "duckdns_token", None):
         server.store.set_setting("duck_token", args.duckdns_token.strip())
-    if getattr(args, "duckdns_local", None):
-        server.store.set_setting("duck_local", certs.duck_name(args.duckdns_local))
+    if getattr(args, "duckdns_local", None) is not None:          # "none" turns the home-network name off
+        local = args.duckdns_local.strip()
+        server.store.set_setting("duck_local", "" if local.lower() in ("", "none", "off") else certs.duck_name(local))
     for name in args.admin:
         log.info("admin: %s", name)
     port = args.port if port is None else port
@@ -2791,10 +2822,23 @@ def gui_available():
 
 async def console_main(args):
     server, srv = await start(args)
+    # without the server window, admins update it from the app (Admin > Update server...)
+    server.restart_after_update = lambda: restart_in_place(server, srv)
     try:
         await srv.serve_forever()
     finally:
         srv.close()
+
+
+async def restart_in_place(server, srv):
+    """Swap this process for the freshly pulled code; people reconnect by themselves."""
+    import server_update
+    await server.shutdown(restarting=True)
+    srv.close()
+    logging.shutdown()
+    cmd = server_update.restart_command([a for a in sys.argv[1:] if a not in ("--updated", "--update-failed")]
+                                        + ["--updated"])
+    os.execv(cmd[0], cmd)
 
 
 def main():

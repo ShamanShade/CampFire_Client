@@ -3337,12 +3337,37 @@ class ChatWindow(QMainWindow):
             ("Unban IP address...", lambda: self.ask_then("Unban IP", "IP address or username:",
                                                            lambda n: self.admin("unipban", user=n)), "ban"),
             ("Clear this channel's history", lambda: self.clear_room(self.current), "channels"),
+            ("Update server...", self.check_server_update, "admin"),
         ):
             act = QAction(text, self)
             act.setData(need)
             act.triggered.connect(slot)
             m.addAction(act)
         self.admin_menu = m
+
+    def check_server_update(self):
+        if not self.server_has("server_update"):
+            QMessageBox.information(self, "Update server", "This server is too old to update from the app. "
+                                    "Use Update server in the server window once.")
+            return
+        self.statusBar().showMessage("Checking for a server update...", 8000)
+        self.admin("server_update", action="check")
+
+    def server_update_info(self, msg):
+        now = msg.get("current", "")
+        if msg.get("error"):
+            QMessageBox.warning(self, "Update server", f"Couldn't check for an update:\n\n{msg['error']}")
+        elif not msg.get("available"):
+            QMessageBox.information(self, "Update server", f"The server is up to date.\n\n{now}")
+        elif not msg.get("can_install"):
+            QMessageBox.information(self, "Update server",
+                                    f"An update is ready ({msg.get('detail', '')}).\n\nThis server has a server "
+                                    "window: click Update server there.")
+        elif QMessageBox.question(
+                self, "Update server", f"An update is ready: {msg.get('detail', '')}.\n\nRunning now: {now}\n\n"
+                "Install it? The server restarts and everyone reconnects by themselves in a few seconds.") \
+                == QMessageBox.StandardButton.Yes:
+            self.admin("server_update", action="install")
 
     def open_signups(self):
         if self.signups_dlg is None:
@@ -3505,6 +3530,8 @@ class ChatWindow(QMainWindow):
         elif kind == "invite":
             QApplication.clipboard().setText(msg["code"])
             self.statusBar().showMessage(f"Invite code {msg['code']} copied - send it to your friend", 15000)
+        elif kind == "server_update":
+            self.server_update_info(msg)
         elif kind == "password_changed":
             QMessageBox.information(self, "Password", "Your password is changed.")
         elif kind == "history":
