@@ -45,7 +45,7 @@ class C:
                     return m
 
     async def login(self, user, pw="secret"):
-        self.send(t="login", user=user, **{"pass": pw})
+        self.send(t="login", accept_rules=True, user=user, **{"pass": pw})
         m = await self.wait_for("login_ok")
         await self.wait_for("friends")
         await self.wait_for("groups")
@@ -60,9 +60,9 @@ async def scenario(port):
 
     # wrong password, then bad name
     x = await C(port).open()
-    x.send(t="login", user="alice", **{"pass": "nope"})
+    x.send(t="login", accept_rules=True, user="alice", **{"pass": "nope"})
     assert (await x.recv())["t"] == "login_fail"
-    x.send(t="login", user="a!", **{"pass": "secret"})
+    x.send(t="login", accept_rules=True, user="a!", **{"pass": "secret"})
     assert (await x.recv())["t"] == "login_fail"
     x.w.close()
 
@@ -125,7 +125,7 @@ async def scenario(port):
 
     # second login kicks the first session
     a2 = await C(port).open()
-    a2.send(t="login", user="alice", **{"pass": "secret"})
+    a2.send(t="login", accept_rules=True, user="alice", **{"pass": "secret"})
     await a.wait_for("kicked")
     await a2.wait_for("login_ok")
     return True
@@ -201,23 +201,23 @@ async def admin_scenario(port):
     boss.send(t="admin", cmd="ban", user="eve", reason="trolling")
     await boss.wait_for("notice")
     x = await C(port).open()
-    x.send(t="login", user="eve", **{"pass": "secret"})
+    x.send(t="login", accept_rules=True, user="eve", **{"pass": "secret"})
     f = await x.wait_for("login_fail")
     assert "banned: trolling" in f["reason"]
     boss.send(t="admin", cmd="bans")
     await boss.wait_for("notice", contains="eve - trolling")
     boss.send(t="admin", cmd="unban", user="eve")
     await boss.wait_for("notice")
-    x.send(t="login", user="eve", **{"pass": "secret"})
+    x.send(t="login", accept_rules=True, user="eve", **{"pass": "secret"})
     await x.wait_for("login_ok")
 
     # reset password kicks and the old password stops working
     boss.send(t="admin", cmd="resetpass", user="eve", password="newpass")
     await x.wait_for("kicked")
     y = await C(port).open()
-    y.send(t="login", user="eve", **{"pass": "secret"})
+    y.send(t="login", accept_rules=True, user="eve", **{"pass": "secret"})
     await y.wait_for("login_fail")
-    y.send(t="login", user="eve", **{"pass": "newpass"})
+    y.send(t="login", accept_rules=True, user="eve", **{"pass": "newpass"})
     await y.wait_for("login_ok")
 
     # IP ban by raw address (not our own) then unban
@@ -534,7 +534,7 @@ async def call_scenario(port):
     # a late joiner of the group gets the call state at login
     c.w.close()
     c2 = await C(port).open()
-    c2.send(t="login", user="cyd", **{"pass": "secret"})
+    c2.send(t="login", accept_rules=True, user="cyd", **{"pass": "secret"})
     await c2.wait_for("login_ok")
     cs = await c2.wait_for("call_state")
     assert cs["gid"] == gid and len(cs["users"]) == 2
@@ -561,7 +561,7 @@ class T:
     async def open(self, user, pw="secret"):
         self.r, self.w = await asyncio.open_connection("127.0.0.1", self.port, limit=4 << 20)
         assert json.loads(await self.r.readline())["t"] == "hello"
-        self.send(t="login", user=user, transfer=True, **{"pass": pw})
+        self.send(t="login", accept_rules=True, user=user, transfer=True, **{"pass": pw})
         m = json.loads(await asyncio.wait_for(self.r.readline(), 5))
         assert m.get("transfer") is True, m
         return self
@@ -800,13 +800,13 @@ async def profile_scenario(port):
     await c.wait_for("dm")
     c.w.close()
     c2 = await C(port).open()
-    c2.send(t="login", user="cedar", **{"pass": "secret"})
+    c2.send(t="login", accept_rules=True, user="cedar", **{"pass": "secret"})
     ok = await c2.wait_for("login_ok")
     assert ok["dms"] == ["amber"] and ok["colors"] == {"amber": "#ff8800"}
     assert next(u for u in ok["users"] if u["name"] == "amber")["status"].startswith("xxx")
     a.w.close()
     a2 = await C(port).open()
-    a2.send(t="login", user="amber", **{"pass": "secret"})
+    a2.send(t="login", accept_rules=True, user="amber", **{"pass": "secret"})
     ok = await a2.wait_for("login_ok")
     assert ok["dms"] == ["cedar", "basil"], ok["dms"]
 
@@ -839,7 +839,7 @@ async def profile_scenario(port):
     a2.send(t="avatar", data=base64.b64encode(b"not a picture").decode())
     assert "PNG, JPG, GIF or WebP" in (await a2.wait_for("error"))["msg"]
     c3 = await C(port).open()
-    c3.send(t="login", user="cedar", **{"pass": "secret"})
+    c3.send(t="login", accept_rules=True, user="cedar", **{"pass": "secret"})
     ok = await c3.wait_for("login_ok")
     assert ok["avatars"] == {"amber": u["av"]}
     assert all(x["avatar"] == "" for x in ok["users"])        # logins stay small

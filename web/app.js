@@ -40,6 +40,7 @@ const S = {                         // everything we know
   unread: {}, dms: [], profiles: {}, giphy: "", creds: null, retry: 0, kicked: false, connected: false,
   roles: [], userRoles: {}, perms: [], privateRooms: {}, pending: [], signup: "", invites: [],
   replyTo: null, editing: null, typing: {}, typedAt: 0, reactTarget: null,
+  blocked: [], reportCount: 0, reports: [], rules: "", contact: "",
 };
 const QUICK_REACTIONS = ["👍", "❤️", "😂", "🔥", "😮", "😢", "🎉"];
 const PERM_LABELS = { channels: "Create and delete channels", messages: "Delete other people's messages", kick: "Kick people",
@@ -186,24 +187,36 @@ function loginError(text) {
 }
 function setStatus(text) { $("status").textContent = text; $("status").classList.toggle("hidden", !text); }
 
+function loginMsg(user, pass) {
+  const m = { t: "login", user, pass, invite: $("invite").value.trim() };
+  if ($("agree").checked) m.accept_rules = true;
+  return m;
+}
 function login(user, pass, remember) {
+  if (!$("rulesrow").classList.contains("hidden") && !$("agree").checked) {
+    $("loginerr").textContent = "Tick 'I agree to the rules' to make your account"; return;
+  }
   S.creds = { user, pass, remember };
   S.kicked = false;
   $("loginerr").textContent = "";
   $("loginbtn").disabled = true;
   $("loginbtn").textContent = "Connecting...";
-  if (S.ws && S.ws.readyState === 1) send({ t: "login", user, pass, invite: $("invite").value.trim() });
+  if (S.ws && S.ws.readyState === 1) send(loginMsg(user, pass));
   else connect();
 }
 
 const H = {};                      // message type -> handler
 function handle(m) { const f = H[m.t]; if (f) f(m); }
 
-H.hello = (m) => { S.features = m.features || []; if (S.creds) S.ws.send(JSON.stringify({ t: "login", user: S.creds.user, pass: S.creds.pass, invite: $("invite").value.trim() })); };
+H.hello = (m) => {
+  S.features = m.features || []; S.rules = m.rules || ""; S.contact = m.contact || "";
+  if (S.creds) S.ws.send(JSON.stringify(loginMsg(S.creds.user, S.creds.pass)));
+};
 H.login_fail = (m) => {
   $("loginerr").textContent = m.reason;
   $("loginerr").classList.toggle("wait", !!m.pending);
   if (m.need_invite) { $("inviterow").classList.remove("hidden"); $("invite").focus(); }
+  if (m.need_rules) { $("rulestext").textContent = m.rules || S.rules; $("rulesrow").classList.remove("hidden"); $("agree").focus(); }
   $("loginbtn").disabled = false; $("loginbtn").textContent = "Log in";
   S.creds = null; store.del("creds");
   showLogin();
@@ -215,6 +228,8 @@ H.login_ok = (m) => {
   S.users = {}; for (const u of m.users) S.users[u.name] = u;
   S.roles = m.roles || []; S.userRoles = m.user_roles || {}; S.perms = m.perms || []; S.privateRooms = m.private_rooms || {};
   S.pending = m.pending || []; S.signup = m.signup || "";
+  S.blocked = m.blocked || []; S.reportCount = m.reports || 0;
+  $("rulesrow").classList.add("hidden"); $("agree").checked = false;
   $("invite").value = "";
   if (S.creds.remember) store.set("creds", { user: S.creds.user, pass: S.creds.pass }); else store.del("creds");
   S.creds.user = m.user;
@@ -234,6 +249,7 @@ H.login_ok = (m) => {
   }
   if (m.registered) toast(`Welcome to Campfire, ${S.me}! Your account is ready.`);
   if (S.pending.length) toast(`${S.pending.length} new account${S.pending.length > 1 ? "s are" : " is"} waiting for approval - ⚙ > Sign-ups`);
+  if (S.reportCount && can("messages")) toast(`${S.reportCount} report${S.reportCount > 1 ? "s" : ""} waiting - ⚙ > Reports`);
 };
 H.web_token = (m) => { S.token = m.token; if (S.current) renderMessages(true); };
 H.kicked = (m) => {
@@ -241,7 +257,14 @@ H.kicked = (m) => {
   if (S.ws) S.ws.close();
   showLogin(); $("loginerr").textContent = m.reason || "Disconnected";
 };
-H.config = (m) => { S.giphy = m.giphy_key || ""; S.webUrl = m.web_url || ""; $("gifbtn").classList.toggle("hidden", !S.giphy); };
+H.blocked = (m) => { S.blocked = m.names || []; renderSide(); renderMessages(false, true); };
+H.report_count = (m) => {
+  if (m.count > S.reportCount && can("messages")) toast(`Someone reported something - ⚙ > Reports (${m.count})`);
+  S.reportCount = m.count;
+};
+H.reports = (m) => { S.reports = m.reports || []; S.reportCount = m.count || 0; if (document.querySelector('[data-kind="reports"]')) reportsDialog(); };
+H.filter = (m) => { const box = document.querySelector('[data-kind="filter"]'); if (box) { box.querySelector("textarea").value = m.words || ""; box.querySelector("select").value = m.mode || "mask"; } };
+H.config = (m) => { S.rules = m.rules || S.rules; S.contact = m.contact ?? S.contact; S.giphy = m.giphy_key || ""; S.webUrl = m.web_url || ""; $("gifbtn").classList.toggle("hidden", !S.giphy); };
 H.admin_changed = (m) => { S.admin = !!m.admin; toast(S.admin ? "You're an admin now" : "You're no longer an admin"); renderSide(); renderMe(); };
 H.rooms = (m) => {
   S.rooms = m.rooms;
@@ -586,6 +609,10 @@ function personMenu(e, name) {
     items.push(friend ? ["Remove friend", () => send({ t: "friend_remove", user: name }), true] : ["Add friend", () => send({ t: "friend_request", to: name })]);
     const g = group(S.current);
     if (g && g.owner === S.me && g.members.includes(name)) items.push([`Remove from ${g.name}`, () => send({ t: "group_kick", gid: g.id, user: name }), true]);
+    if (S.features.includes("safety")) {
+      items.push(S.blocked.includes(name) ? ["Unblock", () => blockUser(name, false)] : ["Block", () => blockUser(name, true), true]);
+      items.push(["Report...", () => reportDialog({ user: name }), true]);
+    }
     if (S.admin) items.push(["Roles...", () => rolePicker(`Roles for ${name}`, "Tick the roles they should have.",
       S.userRoles[name] || [], (ids) => send({ t: "admin", cmd: "role_assign", user: name, roles: ids }))]);
     if (!(S.users[name] || {}).admin) {
@@ -678,6 +705,10 @@ function messageEl(m, grouped) {
     el("div", { class: "gut" }, grouped ? el("span", { class: "t", text: clock(m.ts) }) :
       avatar(m.user, true, { onclick: (e) => showCard(m.user, e) })), body);
   if (m.id && !m.kind) {
+    row.addEventListener("contextmenu", (e) => { if (!e.target.closest("a, .nm")) { e.preventDefault(); messageMenu(e, m); } });
+    longPress(row, (e) => messageMenu(e, m));
+  }
+  if (m.id && !m.kind) {
     const tools = el("div", { class: "tools" },
       el("button", { class: "icon", title: "Add a reaction", text: "😀", onclick: (e) => reactMenu(e, m) }),
       el("button", { class: "icon", title: "Reply", text: "↩", onclick: () => startReply(m) }));
@@ -686,6 +717,99 @@ function messageEl(m, grouped) {
     row.append(tools);
   }
   return row;
+}
+// press and hold on phones: the same menu as right-click
+function longPress(node, fn) {
+  let timer = null, start = null;
+  node.addEventListener("touchstart", (e) => {
+    const t = e.touches[0]; start = [t.clientX, t.clientY];
+    timer = setTimeout(() => { timer = null; navigator.vibrate?.(15); fn({ clientX: start[0], clientY: start[1], preventDefault() { } }); }, 480);
+  }, { passive: true });
+  const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  node.addEventListener("touchmove", (e) => { const t = e.touches[0]; if (start && Math.hypot(t.clientX - start[0], t.clientY - start[1]) > 10) cancel(); }, { passive: true });
+  node.addEventListener("touchend", cancel);
+  node.addEventListener("touchcancel", cancel);
+}
+function messageMenu(e, m) {
+  const items = [["Reply", () => startReply(m)], ["Add reaction", () => reactMenu(e, m)]];
+  if (ci(m.user, S.me)) items.push(["Edit message", () => startEdit(m)]);
+  if (m.text) items.push(["Copy text", () => navigator.clipboard?.writeText(m.text).then(() => toast("Copied"))]);
+  if (!ci(m.user, S.me) && S.features.includes("safety")) {
+    items.push(["Report message...", () => reportDialog({ message: m }), true]);
+    if (!S.blocked.includes(m.user)) items.push([`Block ${m.user}`, () => blockUser(m.user, true), true]);
+  }
+  if (canDelete(m)) items.push(["Delete message", () => deleteMsg(m), true]);
+  menu(e, items);
+}
+function blockUser(name, on) {
+  if (on && !confirm(`Block ${name}?\n\nYou won't see their messages, and they can't message you or send you friend requests. They aren't told.`)) return;
+  send({ t: "block", user: name, on });
+  if (on) { for (const k of Object.keys(S.convs)) S.convs[k] = S.convs[k].filter((x) => x.user !== name); renderMessages(false, true); }
+}
+const REPORT_REASONS = ["Harassment or bullying", "Hate", "Sexual content", "Violence or threats", "Spam or scam", "Something else"];
+function reportDialog({ message, user }) {
+  const who = message ? message.user : user;
+  const pick = el("div", { class: "picklist" }, REPORT_REASONS.map((r, i) => el("label", { class: "row" },
+    el("input", { type: "radio", name: "reason", value: r, checked: i === 0 }), r)));
+  const more = el("textarea", { rows: 2, maxlength: 500, placeholder: "Anything else the moderators should know (optional)" });
+  const bg = modal(message ? "Report message" : `Report ${who}`,
+    el("div", { class: "muted", text: `Why are you reporting ${message ? "this message" : who}? The moderators see your report and what was said.` }),
+    message ? el("div", { class: "quote reported", text: `${message.user}: ${(message.text || message.file?.name || "").slice(0, 200)}` }) : null,
+    pick, more, el("div", { class: "btns" },
+      el("button", { class: "flat", text: "Cancel", onclick: () => bg.remove() }),
+      el("button", { class: "danger", text: "Send report", onclick: () => {
+        let reason = pick.querySelector("input:checked").value;
+        if (more.value.trim()) reason = (reason === "Something else" ? "" : reason + ": ") + more.value.trim();
+        send(message ? { t: "report", id: message.id, reason } : { t: "report", user: who, reason });
+        bg.remove();
+      } })));
+  bg.dataset.kind = "report";
+}
+function reportsDialog() {
+  let bg = document.querySelector('[data-kind="reports"]');
+  const list = el("div", { class: "picklist reports" }, S.reports.length ? S.reports.map((r) => el("div", { class: "rep" },
+    el("div", {}, r.mid ? el("span", {}, "Message by ", el("b", { text: r.user }), r.conv.startsWith("#") ? ` in ${r.conv}` : r.conv ? " in a DM" : "")
+      : el("span", {}, "The person ", el("b", { text: r.user }))),
+    r.mid ? el("div", { class: "quote reported", text: r.text }) : null,
+    el("div", { class: "muted", style: { fontSize: ".82em" }, text: `Reported by ${r.by} · ${r.reason || "no reason given"} · ${when(r.ts)}` }),
+    el("div", { class: "row" },
+      r.mid ? el("button", { class: "danger", text: "Delete the message", onclick: () => send({ t: "admin", cmd: "report_close", id: r.id, action: "delete" }) }) : null,
+      el("button", { class: "flat", text: "Dismiss", onclick: () => send({ t: "admin", cmd: "report_close", id: r.id, action: "dismiss" }) }),
+      can("ban") && r.user ? el("button", { class: "flat", text: "Ban them", onclick: () => { if (confirm(`Ban ${r.user}?`)) send({ t: "admin", cmd: "ban", user: r.user }); } }) : null)))
+    : [el("div", { class: "muted", style: { padding: "8px" }, text: "Nothing to look at - no open reports" })]);
+  if (bg) { bg.querySelector(".picklist.reports").replaceWith(list); return; }
+  bg = modal("Reports", el("div", { class: "muted", text: "Act on reports quickly: delete what breaks the rules and ban people who keep doing it." }),
+    list, el("div", { class: "btns" }, el("button", { text: "Close", onclick: () => bg.remove() })));
+  bg.dataset.kind = "reports";
+}
+function filterDialog() {
+  const words = el("textarea", { rows: 8, placeholder: "One word or phrase per line" });
+  const mode = el("select", {}, el("option", { value: "mask", text: "Hide the word (b*******)" }), el("option", { value: "block", text: "Don't send the message at all" }));
+  const bg = modal("Word filter", el("div", { class: "muted", text: "Words and phrases that can't be posted. Whole words only, capitals don't matter." }),
+    words, mode, el("div", { class: "btns" }, el("button", { class: "flat", text: "Close", onclick: () => bg.remove() }),
+      el("button", { text: "Save", onclick: () => send({ t: "admin", cmd: "filter_set", words: words.value, mode: mode.value }) })));
+  bg.dataset.kind = "filter";
+  send({ t: "admin", cmd: "filter_get" });
+}
+function rulesDialog(edit) {
+  if (!edit) {
+    const bg = modal("Rules and contact", el("div", { class: "rules", text: S.rules || "No rules set" }),
+      el("div", { class: "muted", text: S.contact ? `Contact the moderators: ${S.contact}` : "To reach the moderators, report a message or a person (press and hold it > Report)." }),
+      el("div", { class: "btns" }, el("button", { text: "Close", onclick: () => bg.remove() })));
+    return;
+  }
+  const rules = el("textarea", { rows: 10 }); rules.value = S.rules;
+  const contact = el("input", { placeholder: "e.g. you@example.com", value: S.contact || "" });
+  const bg = modal("Rules and contact", el("div", { class: "muted", text: "New people agree to these rules before their account is made." }),
+    rules, el("div", { class: "muted", text: "Contact, shown in the app (the app stores want one)" }), contact,
+    el("div", { class: "btns" }, el("button", { class: "flat", text: "Cancel", onclick: () => bg.remove() }),
+      el("button", { text: "Save", onclick: () => { send({ t: "admin", cmd: "rules_set", rules: rules.value, contact: contact.value }); bg.remove(); } })));
+}
+function blockedDialog() {
+  const bg = modal("Blocked people", S.blocked.length ? el("div", { class: "picklist" }, S.blocked.map((n) => el("div", { class: "row pend" },
+    el("span", { text: n, style: { flex: 1 } }), el("button", { class: "flat", text: "Unblock", onclick: () => { send({ t: "block", user: n, on: false }); bg.remove(); } }))))
+    : el("div", { class: "muted", text: "You haven't blocked anyone. To block someone, press and hold (or right-click) them > Block." }),
+    el("div", { class: "btns" }, el("button", { text: "Close", onclick: () => bg.remove() })));
 }
 function replyEl(r) {
   if (r.deleted) return el("div", { class: "quote" }, "↱ ", el("i", { text: "the original message was deleted" }));
@@ -1300,11 +1424,16 @@ function settingsDialog() {
     el("div", { class: "row" }, el("button", { class: "flat", text: "Change username", onclick: () => { const n = prompt("New username:", S.me); if (n && n.trim() && n.trim() !== S.me) send({ t: "rename", name: n.trim() }); } }),
       el("button", { class: "flat", text: "Change password", onclick: () => passwordDialog() }),
       el("button", { class: "danger", text: "Log out", onclick: () => { bg.remove(); logout(); } })),
+    el("div", { class: "row" }, el("button", { class: "flat", text: "Blocked people", onclick: () => blockedDialog() }),
+      el("button", { class: "flat", text: "Rules and contact", onclick: () => rulesDialog(false) })),
     el("div", { class: "row" }, el("button", { class: "danger outline", text: "Delete account...", onclick: () => deleteAccountDialog() })),
-    (can("approve") || S.admin) ? el("h3", { text: "Running the server" }) : null,
-    (can("approve") || S.admin) ? el("div", { class: "row" },
+    (can("approve") || can("messages")) ? el("h3", { text: "Running the server" }) : null,
+    (can("approve") || can("messages")) ? el("div", { class: "row wrap" },
+      can("messages") ? el("button", { class: "flat", text: `Reports${S.reportCount ? ` (${S.reportCount})` : ""}`, onclick: () => { send({ t: "admin", cmd: "reports" }); reportsDialog(); } }) : null,
       can("approve") ? el("button", { class: "flat", text: `Sign-ups and invites${S.pending.length ? ` (${S.pending.length})` : ""}`, onclick: () => signupsDialog() }) : null,
-      S.admin ? el("button", { class: "flat", text: "Roles", onclick: () => rolesDialog() }) : null) : null,
+      S.admin ? el("button", { class: "flat", text: "Roles", onclick: () => rolesDialog() }) : null,
+      S.admin ? el("button", { class: "flat", text: "Word filter", onclick: () => filterDialog() }) : null,
+      S.admin ? el("button", { class: "flat", text: "Rules and contact", onclick: () => rulesDialog(true) }) : null) : null,
     el("div", { class: "btns" }, el("button", { class: "flat", text: "Cancel", onclick: () => bg.remove() }),
       el("button", {
         text: "Save", onclick: async () => {

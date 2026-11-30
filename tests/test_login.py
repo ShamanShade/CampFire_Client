@@ -58,6 +58,7 @@ def main():
     try:
         cc.SERVER_HOST, cc.SERVER_PORT = "127.0.0.2", port
         w = cc.LoginWindow()
+        w.agree.setChecked(True)
         w.user_input.setText("alice"); w.pass_input.setText("secret")
         w.login()
         pump(lambda: w.chat is not None)
@@ -78,6 +79,7 @@ def main():
                          daemon=True).start()
         t0 = time.time()
         w = cc.LoginWindow()
+        w.agree.setChecked(True)
         w.user_input.setText("alice"); w.pass_input.setText("secret")
         w.login()
         pump(lambda: w.chat is not None)
@@ -95,6 +97,8 @@ def main():
         cc.SERVER_PORT = port
 
         w = cc.LoginWindow()                               # make alice's account on this server
+
+        w.agree.setChecked(True)
         w.user_input.setText("alice"); w.pass_input.setText("secret")
         w.login()
         pump(lambda: w.chat is not None)
@@ -102,6 +106,7 @@ def main():
 
         # things waiting for you at login show up straight away (regression: they used to be lost)
         z = cc.LoginWindow()
+        z.agree.setChecked(True)
         z.user_input.setText("zed"); z.pass_input.setText("secret")
         z.login()
         pump(lambda: z.chat is not None)
@@ -109,6 +114,7 @@ def main():
         z.chat.conn.send(t="group_create", name="Waiting", members=["alice"])
         pump(lambda: len(z.chat.groups) == 1)
         w2 = cc.LoginWindow()
+        w2.agree.setChecked(True)
         w2.user_input.setText("alice"); w2.pass_input.setText("secret")
         w2.login()
         pump(lambda: w2.chat is not None)
@@ -125,6 +131,7 @@ def main():
     old = old_style_server(port)
     cc.SERVER_PORT = port
     w = cc.LoginWindow()
+    w.agree.setChecked(True)
     w.user_input.setText("alice"); w.pass_input.setText("secret")
     w.login()
     pump(lambda: w.btn.isEnabled(), timeout=5)
@@ -134,6 +141,7 @@ def main():
     # 3. nothing listening anywhere: a clear message
     cc.SERVER_HOST, cc.SERVER_PORT = "127.0.0.2", free_port()
     w = cc.LoginWindow()
+    w.agree.setChecked(True)
     w.user_input.setText("alice"); w.pass_input.setText("secret")
     w.login()
     pump(lambda: w.btn.isEnabled(), timeout=12)

@@ -49,7 +49,21 @@ PERMS = {"channels": "Create and delete channels", "messages": "Delete other peo
 ADMIN_PERM = {"kick": "kick", "voicekick": "kick", "ban": "ban", "unban": "ban", "ipban": "ban", "unipban": "ban",
               "bans": "ban", "mute": "mute", "unmute": "mute", "delroom": "channels", "clearhistory": "channels",
               "delvoice": "channels", "approve": "approve", "deny": "approve", "invite_create": "approve",
-              "invite_list": "approve", "invite_revoke": "approve", "pending": "approve"}
+              "invite_list": "approve", "invite_revoke": "approve", "pending": "approve",
+              "reports": "messages", "report_close": "messages"}
+DEFAULT_RULES = """Campfire rules - zero tolerance
+
+1. No harassment, bullying, threats or hate towards anyone.
+2. No sexual content, nudity or anything involving minors.
+3. No violent, gory or shocking content.
+4. No spam, scams or sharing other people's private information.
+5. No illegal content.
+
+Breaking these gets your messages removed and your account banned.
+Report anything that breaks them: right-click (or press and hold) a message or a person > Report.
+Block anyone you don't want to hear from: right-click them > Block."""
+FILTER_MODES = ("mask", "block")                  # hide the word with *** / refuse the message
+MAX_OPEN_REPORTS = 20                             # per person, so reports can't be used to flood
 SIGNUP_MODES = ("open", "approval", "invite")      # anyone / an admin approves (or an invite code) / invite code only
 MAX_REACTIONS = 20                                 # different emoji on one message
 TYPING_EVERY = 2.5                                 # seconds between "is typing" relays per person
@@ -80,7 +94,7 @@ except ImportError:
     SERVER_VERSION = "dev"
 # what this server understands; the app checks before using newer things
 FEATURES = ["profile", "admin_channels", "delete_msg", "saved_dms", "profiles", "gif_avatars", "web", "activity", "profile_style", "replies", "reactions",
-            "edit", "typing", "signup", "roles", "account", "server_update"]
+            "edit", "typing", "signup", "roles", "account", "server_update", "safety"]
 
 
 def local_ip() -> str:
@@ -288,6 +302,25 @@ class Store:
                 room TEXT NOT NULL,
                 rid  INTEGER NOT NULL,
                 PRIMARY KEY (room, rid)
+            );
+            CREATE TABLE IF NOT EXISTS blocks (         -- uid doesn't want to hear from blocked
+                uid     INTEGER NOT NULL,
+                blocked INTEGER NOT NULL,
+                ts      REAL NOT NULL DEFAULT 0,
+                PRIMARY KEY (uid, blocked)
+            );
+            CREATE TABLE IF NOT EXISTS reports (
+                id        INTEGER PRIMARY KEY,
+                by        INTEGER NOT NULL,
+                target    INTEGER,                  -- the person reported (or who wrote the message)
+                mid       INTEGER,                  -- the message, if it's about one
+                conv      TEXT NOT NULL DEFAULT '',
+                text      TEXT NOT NULL DEFAULT '', -- what the message said when it was reported
+                reason    TEXT NOT NULL DEFAULT '',
+                ts        REAL NOT NULL,
+                status    TEXT NOT NULL DEFAULT 'open',
+                outcome   TEXT NOT NULL DEFAULT '',
+                handled_by INTEGER
             );
             """
         )
@@ -546,6 +579,52 @@ class Store:
             if m["id"] in reacts:
                 m["reactions"] = reacts[m["id"]]
         return out
+
+    # blocking and reports
+    def blocked_ids(self, uid):
+        return {r["blocked"] for r in self.db.execute("SELECT blocked FROM blocks WHERE uid=?", (uid,))}
+
+    def blockers_of(self, uid):
+        return {r["uid"] for r in self.db.execute("SELECT uid FROM blocks WHERE blocked=?", (uid,))}
+
+    def set_block(self, uid, other, on):
+        if on:
+            self.db.execute("INSERT OR IGNORE INTO blocks(uid, blocked, ts) VALUES (?,?,?)", (uid, other, time.time()))
+        else:
+            self.db.execute("DELETE FROM blocks WHERE uid=? AND blocked=?", (uid, other))
+        self.db.commit()
+
+    def blocked_names(self, uid):
+        return [r["name"] for r in self.db.execute(
+            "SELECT u.name FROM blocks b JOIN users u ON u.id=b.blocked WHERE b.uid=? ORDER BY u.name COLLATE NOCASE",
+            (uid,))]
+
+    def add_report(self, by, target, mid, conv, text, reason):
+        cur = self.db.execute("INSERT INTO reports(by, target, mid, conv, text, reason, ts) VALUES (?,?,?,?,?,?,?)",
+                              (by, target, mid, conv, text, reason, time.time()))
+        self.db.commit()
+        return cur.lastrowid
+
+    def open_report_count(self, by=None):
+        if by is None:
+            return self.db.execute("SELECT COUNT(*) FROM reports WHERE status='open'").fetchone()[0]
+        return self.db.execute("SELECT COUNT(*) FROM reports WHERE status='open' AND by=?", (by,)).fetchone()[0]
+
+    def reports(self, status="open", limit=200):
+        rows = self.db.execute(
+            """SELECT r.*, a.name AS by_name, t.name AS target_name FROM reports r
+               LEFT JOIN users a ON a.id=r.by LEFT JOIN users t ON t.id=r.target
+               WHERE r.status=? ORDER BY r.id DESC LIMIT ?""", (status, limit)).fetchall()
+        return [{"id": r["id"], "by": r["by_name"] or "?", "user": r["target_name"] or "", "mid": r["mid"],
+                 "conv": r["conv"], "text": r["text"], "reason": r["reason"], "ts": r["ts"],
+                 "outcome": r["outcome"]} for r in rows]
+
+    def report(self, rid):
+        return self.db.execute("SELECT * FROM reports WHERE id=?", (rid,)).fetchone()
+
+    def close_report(self, rid, by, outcome):
+        self.db.execute("UPDATE reports SET status='closed', outcome=?, handled_by=? WHERE id=?", (outcome, by, rid))
+        self.db.commit()
 
     # invites and sign-ups
     def create_invite(self, by, max_uses=1, days=7):
@@ -966,7 +1045,8 @@ class Server:
             return None
 
     async def login(self, s: Session) -> bool:
-        s.send({"t": "hello", "version": 2, "server": SERVER_VERSION, "features": FEATURES})
+        s.send({"t": "hello", "version": 2, "server": SERVER_VERSION, "features": FEATURES,
+                "rules": self.rules(), "contact": self.store.setting("contact")})
         while True:
             msg = await self.read(s)
             if not msg or msg.get("t") != "login":
@@ -983,6 +1063,10 @@ class Server:
             loop = asyncio.get_running_loop()
             row = self.store.user_by_name(name)
             if row is None:
+                if not msg.get("accept_rules"):
+                    s.send({"t": "login_fail", "need_rules": True, "rules": self.rules(),
+                            "reason": "New here? Read and agree to the rules to make your account"})
+                    continue
                 mode = self.signup_mode()
                 invite = str(msg.get("invite", "")).strip()
                 if mode == "invite" and not invite:
@@ -1060,6 +1144,8 @@ class Server:
                 "perms": self.perms(uid),
                 "signup": self.signup_mode(),
                 "pending": self.store.pending_users() if self.can(uid, "approve") else [],
+                "blocked": self.store.blocked_names(uid),
+                "reports": self.store.open_report_count() if self.can(uid, "messages") else 0,
                 "colors": self.store.colors(),
                 "avatars": self.store.avatar_ids(),
                 "decos": self.store.decorations(),
@@ -1146,7 +1232,159 @@ class Server:
         if len(text) > MAX_TEXT:
             s.send({"t": "error", "msg": f"Message too long (max {MAX_TEXT} characters)"})
             return None
-        return text
+        return self.filter_text(s, text)
+
+    # -- the word filter (Admin > Word filter...)
+    def filter_words(self):
+        raw = self.store.setting("filter_words")
+        return [w.strip().lower() for w in re.split(r"[,\n]", raw) if w.strip()]
+
+    def filter_text(self, s, text):
+        """Mask or refuse words the admins listed. Returns the text to send, or None (and tells them why)."""
+        words = self.filter_words()
+        if not words:
+            return text
+        pattern = re.compile(r"(?<![\w])(" + "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+                             + r")(?![\w])", re.IGNORECASE)
+        if not pattern.search(text):
+            return text
+        if (self.store.setting("filter_mode") or "mask") == "block":
+            s.send({"t": "error", "msg": "That message has a word that isn't allowed here"})
+            return None
+        return pattern.sub(lambda m: m.group(0)[0] + "*" * (len(m.group(0)) - 1), text)
+
+    # -- blocking
+    def blocked_between(self, a, b):
+        return b in self.store.blocked_ids(a) or a in self.store.blocked_ids(b)
+
+    def without_blockers(self, uids, sender):
+        """People who blocked the sender don't get their messages."""
+        blockers = self.store.blockers_of(sender)
+        return [u for u in uids if u not in blockers]
+
+    def visible_history(self, uid, messages):
+        hidden = {self.store.user_by_id(b)["name"] for b in self.store.blocked_ids(uid) if self.store.user_by_id(b)}
+        return [m for m in messages if m.get("user") not in hidden] if hidden else messages
+
+    async def on_block(self, s, msg):
+        other = self.store.user_by_name(str(msg.get("user", "")))
+        if other is None or other["id"] == s.uid:
+            s.send({"t": "error", "msg": "No such user"})
+            return
+        on = bool(msg.get("on", True))
+        self.store.set_block(s.uid, other["id"], on)
+        if on:                                      # blocking ends a friendship and any requests
+            if other["id"] in self.store.friend_ids(s.uid):
+                self.store.unfriend(s.uid, other["id"])
+            self.store.drop_request(s.uid, other["id"])
+            self.store.drop_request(other["id"], s.uid)
+            self.push_social(s.uid, other["id"])
+        s.send({"t": "blocked", "names": self.store.blocked_names(s.uid)})
+        s.send({"t": "notice", "msg": (f"Blocked {other['name']}: you won't see their messages and they can't "
+                                       "message you or send you friend requests") if on else f"Unblocked {other['name']}"})
+        log.info("%s %s %s", s.name, "blocked" if on else "unblocked", other["name"])
+
+    # -- reports (Report message / Report person); moderators see them in Admin > Reports
+    async def on_report(self, s, msg):
+        reason = str(msg.get("reason", "")).strip()[:500]
+        if self.store.open_report_count(s.uid) >= MAX_OPEN_REPORTS:
+            s.send({"t": "error", "msg": "You have a lot of reports waiting already - a moderator will look at them soon"})
+            return
+        mid, conv, text, target = None, "", "", None
+        if msg.get("id") is not None:
+            try:
+                row = self.store.message(int(msg.get("id")))
+            except (TypeError, ValueError):
+                row = None
+            if row is None or not self.can_access(s.uid, row["conv"]):
+                s.send({"t": "error", "msg": "That message doesn't exist any more"})
+                return
+            mid, conv, text, target = row["id"], row["conv"], row["text"] or "", row["uid"]
+            if row["file_id"] is not None:
+                f = self.store.file(row["file_id"])
+                text = (text + "  " if text else "") + f"[file: {f['name'] if f else 'deleted'}]"
+        else:
+            other = self.store.user_by_name(str(msg.get("user", "")))
+            if other is None:
+                s.send({"t": "error", "msg": "No such user"})
+                return
+            target = other["id"]
+        if target == s.uid:
+            s.send({"t": "error", "msg": "You can't report yourself"})
+            return
+        rid = self.store.add_report(s.uid, target, mid, conv, text[:2000], reason)
+        who = self.store.user_by_id(target)["name"] if target else "?"
+        log.info("report %d: %s reported %s%s", rid, s.name, "a message by " if mid else "", who)
+        s.send({"t": "notice", "msg": "Thanks - your report was sent to the moderators. "
+                                      "Block them too if you don't want to hear from them."})
+        self.tell_moderators()
+
+    def moderators(self):
+        return [u for u in self.online if self.can(u, "messages")]
+
+    def tell_moderators(self):
+        n = self.store.open_report_count()
+        for u in self.moderators():
+            self.to_uid(u, {"t": "report_count", "count": n})
+
+    async def admin_reports(self, s, msg, reason):
+        s.send({"t": "reports", "reports": self.store.reports(), "count": self.store.open_report_count()})
+
+    async def admin_report_close(self, s, msg, reason):
+        try:
+            row = self.store.report(int(msg.get("id")))
+        except (TypeError, ValueError):
+            row = None
+        if row is None or row["status"] != "open":
+            s.send({"t": "error", "msg": "That report was already handled"})
+            return
+        action = msg.get("action", "dismiss")
+        outcome = "dismissed"
+        if action == "delete" and row["mid"] is not None:
+            m = self.store.message(row["mid"])
+            if m is not None:
+                self.store.delete_message(m["id"])
+                if m["file_id"] is not None:
+                    frow = self.store.file(m["file_id"])
+                    if frow is not None:
+                        self.remove_file(frow)
+                for uid in set(self.conv_audience(m["conv"])):
+                    self.to_uid(uid, {"t": "msg_deleted", "id": m["id"]})
+            outcome = "message deleted"
+        self.store.close_report(row["id"], s.uid, outcome)
+        # the same message reported by several people: close those too
+        if row["mid"] is not None and action == "delete":
+            for other in self.store.reports():
+                if other["mid"] == row["mid"]:
+                    self.store.close_report(other["id"], s.uid, outcome)
+        log.info("%s closed report %d: %s", s.name, row["id"], outcome)
+        s.send({"t": "reports", "reports": self.store.reports(), "count": self.store.open_report_count()})
+        self.tell_moderators()
+
+    # -- the word filter, rules and contact (admins)
+    async def admin_filter_get(self, s, msg, reason):
+        s.send({"t": "filter", "words": self.store.setting("filter_words"),
+                "mode": self.store.setting("filter_mode") or "mask"})
+
+    async def admin_filter_set(self, s, msg, reason):
+        words = str(msg.get("words", ""))[:20000]
+        mode = msg.get("mode") if msg.get("mode") in FILTER_MODES else "mask"
+        self.store.set_setting("filter_words", words)
+        self.store.set_setting("filter_mode", mode)
+        s.send({"t": "notice", "msg": f"Word filter saved ({len(self.filter_words())} words, "
+                                      f"{'refuse the message' if mode == 'block' else 'hide the word'})"})
+        await self.admin_filter_get(s, msg, reason)
+
+    async def admin_rules_set(self, s, msg, reason):
+        rules = str(msg.get("rules", "")).strip()[:5000]
+        contact = str(msg.get("contact", "")).strip()[:200]
+        self.store.set_setting("rules", rules or DEFAULT_RULES)
+        self.store.set_setting("contact", contact)
+        self.broadcast(self.config_payload())
+        s.send({"t": "notice", "msg": "Rules and contact saved"})
+
+    def rules(self):
+        return self.store.setting("rules") or DEFAULT_RULES
 
     async def on_ping(self, s, msg):
         s.send({"t": "pong"})
@@ -1156,7 +1394,7 @@ class Server:
         if room not in self.store.rooms() or not self.room_visible(s.uid, room):
             s.send({"t": "error", "msg": f"No room {room}"})
             return
-        s.send({"t": "history", "room": room, "messages": self.store.history(room)})
+        s.send({"t": "history", "room": room, "messages": self.visible_history(s.uid, self.store.history(room))})
 
     async def on_create_room(self, s, msg):
         if not self.can(s.uid, "channels"):
@@ -1212,7 +1450,7 @@ class Server:
         ts = time.time()
         mid = self.store.add_message(room, uid, text, ts, fid, reply_to)
         out = {"t": "msg", "room": room, **self._out(uid, text, ts, fid, mid, reply_to)}
-        for member in self.conv_audience(room):
+        for member in self.without_blockers(self.conv_audience(room), uid):
             self.to_uid(member, out)
 
     def deliver_dm(self, uid, target_id, text, fid=None, reply_to=None):
@@ -1228,7 +1466,7 @@ class Server:
         ts = time.time()
         mid = self.store.add_message(f"g:{gid}", uid, text, ts, fid, reply_to)
         out = {"t": "group_msg", "gid": gid, **self._out(uid, text, ts, fid, mid, reply_to)}
-        for member in self.store.group_member_ids(gid):
+        for member in self.without_blockers(self.store.group_member_ids(gid), uid):
             self.to_uid(member, out)
 
     # -- deleting messages
@@ -1302,6 +1540,10 @@ class Server:
         if len(text) > MAX_TEXT:
             s.send({"t": "error", "msg": f"Message too long (max {MAX_TEXT} characters)"})
             return
+        if text:
+            text = self.filter_text(s, text)
+            if text is None:
+                return
         if text == row["text"]:
             return
         ts = self.store.edit_message(row["id"], text)
@@ -1396,7 +1638,18 @@ class Server:
         if target is None:
             s.send({"t": "error", "msg": "No such user"})
             return
+        if self.dm_blocked(s, target["id"]):
+            return
         self.deliver_dm(s.uid, target["id"], text, reply_to=self.reply_target(s, msg, dm_key(s.uid, target["id"])))
+
+    def dm_blocked(self, s, tid):
+        if tid in self.store.blocked_ids(s.uid):
+            s.send({"t": "error", "msg": "You blocked them - unblock them first (right-click > Unblock)"})
+            return True
+        if s.uid in self.store.blocked_ids(tid):
+            s.send({"t": "error", "msg": "You can't message them"})
+            return True
+        return False
 
     async def on_dm_history(self, s, msg):
         target = self.store.user_by_name(str(msg.get("with", "")))
@@ -1415,6 +1668,10 @@ class Server:
             s.send({"t": "error", "msg": "No such user"})
             return
         tid = target["id"]
+        if self.blocked_between(s.uid, tid):
+            s.send({"t": "error", "msg": "You can't send them a friend request" +
+                                         (" - you blocked them" if tid in self.store.blocked_ids(s.uid) else "")})
+            return
         if tid in self.store.friend_ids(s.uid):
             s.send({"t": "notice", "msg": f"You're already friends with {target['name']}"})
             return
@@ -1641,6 +1898,7 @@ class Server:
         people = self.users_by_names(s, msg.get("members"))
         if people is None:
             return
+        people = {uid: n for uid, n in people.items() if not self.blocked_between(s.uid, uid)}
         if not people:
             s.send({"t": "error", "msg": "Add at least one other person to the group"})
             return
@@ -1662,7 +1920,7 @@ class Server:
         if people is None:
             return
         current = set(self.store.group_member_ids(gid))
-        new = {uid: n for uid, n in people.items() if uid not in current}
+        new = {uid: n for uid, n in people.items() if uid not in current and not self.blocked_between(s.uid, uid)}
         if not new:
             s.send({"t": "error", "msg": "They're already in the group"})
             return
@@ -1736,7 +1994,7 @@ class Server:
         gid = self.my_group(s, msg)
         if gid is None:
             return
-        s.send({"t": "group_history", "gid": gid, "messages": self.store.history(f"g:{gid}")})
+        s.send({"t": "group_history", "gid": gid, "messages": self.visible_history(s.uid, self.store.history(f"g:{gid}"))})
 
     # -- voice channels
     def voice_payload(self):
@@ -2062,6 +2320,9 @@ class Server:
         if kind == "room":
             self.deliver_room(s.uid, where, text, fid)
         elif kind == "dm":
+            if self.dm_blocked(s, where):
+                s.send({"t": "upload_done", "fid": fid})
+                return
             self.deliver_dm(s.uid, where, text, fid)
         else:
             self.deliver_group(s.uid, where, text, fid)
@@ -2570,7 +2831,8 @@ class Server:
         """Settings every client gets at login (and again if they change)."""
         st = self.https_status()
         return {"t": "config", "giphy_key": self.store.setting("giphy_key"), "web_url": st["web_url"],
-                "https_domain": st["https_domain"] if st["https_ready"] else ""}
+                "https_domain": st["https_domain"] if st["https_ready"] else "",
+                "rules": self.rules(), "contact": self.store.setting("contact")}
 
     async def set_giphy_key(self, key):
         key = key.strip()

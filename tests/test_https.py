@@ -284,7 +284,7 @@ def wss_login(port, user):
 
     it = frames()
     assert next(it)["t"] == "hello"
-    send({"t": "login", "user": user, "pass": "secret"})
+    send({"t": "login", "accept_rules": True, "user": user, "pass": "secret"})
     for m in it:
         if m["t"] == "login_ok":
             return s, it, send
@@ -330,7 +330,7 @@ def github_site(pnum):
                 return m
 
     json.loads(bf.readline())
-    bsend(t="login", user="bob", **{"pass": "secret"})
+    bsend(t="login", accept_rules=True, user="bob", **{"pass": "secret"})
     bwait("login_ok")
     chrome = sh.which("google-chrome") or sh.which("chromium")
     flags = ["--host-resolver-rules=MAP test-camp.duckdns.org 127.0.0.1, MAP test-home.duckdns.org 127.0.0.1", "--ignore-certificate-errors", "--no-proxy-server",

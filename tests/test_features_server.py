@@ -31,7 +31,7 @@ def run_server(port, db, *extra):
 
 async def try_login(port, user, pw="secret", **extra):
     c = await C(port).open()
-    c.send(t="login", user=user, **{"pass": pw}, **extra)
+    c.send(t="login", accept_rules=True, user=user, **{"pass": pw}, **extra)
     while True:
         m = await c.recv()
         if m["t"] in ("login_ok", "login_fail"):

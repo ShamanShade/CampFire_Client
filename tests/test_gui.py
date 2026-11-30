@@ -56,6 +56,7 @@ def pump(cond, timeout=6):
 def login(port, user, pw="secret"):
     cc.SERVER_HOST, cc.SERVER_PORT = "127.0.0.1", port      # the client is locked to one server
     w = cc.LoginWindow()
+    w.agree.setChecked(True)            # new accounts agree to the rules (tested in test_safety_gui)
     w.user_input.setText(user)
     w.pass_input.setText(pw)
     w.show()

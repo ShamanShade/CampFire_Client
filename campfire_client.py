@@ -30,7 +30,7 @@ from PyQt6.QtGui import (QAction, QBrush, QColor, QCursor, QDesktopServices, QFo
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QSpinBox, QDialog, QFrame, QLayout, QListView, QScrollArea, QTabBar, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
-    QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
+    QInputDialog, QLabel, QLineEdit, QTextEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
     QGridLayout, QMessageBox, QProgressBar, QPushButton, QSlider, QSplitter, QStackedWidget, QTextBrowser,
     QTreeWidget, QTreeWidgetItem, QPlainTextEdit,
     QVBoxLayout, QWidget, QColorDialog, QGraphicsOpacityEffect, QStyle, QStyledItemDelegate,
@@ -1223,6 +1223,16 @@ class LoginWindow(QWidget):
             w.returnPressed.connect(self.login)
             layout.addWidget(w)
 
+        # new accounts agree to the server's rules first (the app stores require it for chat apps)
+        self.rules_view = QTextBrowser()
+        self.rules_view.setOpenExternalLinks(True)
+        self.rules_view.setMinimumHeight(170)
+        self.rules_view.hide()
+        layout.addWidget(self.rules_view)
+        self.agree = QCheckBox("I agree to the rules (zero tolerance for abuse)")
+        self.agree.hide()
+        layout.addWidget(self.agree)
+
         self.btn = QPushButton("Log in / Register")
         self.btn.clicked.connect(self.login)
         layout.addWidget(self.btn)
@@ -1244,7 +1254,17 @@ class LoginWindow(QWidget):
 
     def invite(self):
         code = self.invite_input.text().strip()
-        return {"invite": code} if code else {}
+        out = {"invite": code} if code else {}
+        if self.agree.isChecked():
+            out["accept_rules"] = True
+        return out
+
+    def show_rules(self, text):
+        self.rules_view.setPlainText(text)
+        self.rules_view.show()
+        self.agree.show()
+        self.setFixedWidth(400)
+        self.adjustSize()
 
     def set_busy(self, busy: bool, text=""):
         self.btn.setEnabled(not busy)
@@ -1261,8 +1281,11 @@ class LoginWindow(QWidget):
         if not user or not pw:
             self.status.setText("Enter a username and password")
             return
-        self.set_busy(True)
 
+        if self.agree.isVisible() and not self.agree.isChecked():
+            self.status.setText("Tick 'I agree to the rules' to make your account")
+            return
+        self.set_busy(True)
         if self.conn:                       # already connected (e.g. retry after wrong password)
             self.conn.send(t="login", user=user, **{"pass": pw}, **self.invite())
             return
@@ -1323,7 +1346,10 @@ class LoginWindow(QWidget):
                            **self.invite())
         elif kind == "login_fail":
             self.set_busy(False, msg.get("reason", "Login failed"))
-            if msg.get("need_invite"):
+            if msg.get("need_rules"):
+                self.show_rules(msg.get("rules", ""))
+                self.agree.setFocus()
+            elif msg.get("need_invite"):
                 self.invite_input.selectAll()
                 self.invite_input.setFocus()
             elif msg.get("pending"):
@@ -1818,6 +1844,113 @@ class RolesDialog(QDialog):
             self.win.admin("role_delete", id=self.editing)
 
 
+class ReportsDialog(QDialog):
+    """Admin > Reports: what people reported, and what to do about it."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.setWindowTitle("Reports")
+        self.resize(620, 440)
+        v = QVBoxLayout(self)
+        tip = QLabel("Reported messages and people. Act on reports quickly: delete what breaks the rules and "
+                     "ban people who keep doing it (right-click them).")
+        tip.setWordWrap(True)
+        tip.setObjectName("topic")
+        v.addWidget(tip)
+        self.list = QListWidget()
+        self.list.setWordWrap(True)
+        v.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        self.delete_btn = QPushButton("Delete the message")
+        self.delete_btn.setObjectName("danger")
+        self.delete_btn.clicked.connect(lambda: self.close_report("delete"))
+        self.dismiss_btn = QPushButton("Dismiss")
+        self.dismiss_btn.setProperty("flat", True)
+        self.dismiss_btn.clicked.connect(lambda: self.close_report("dismiss"))
+        self.ban_btn = QPushButton("Ban them...")
+        self.ban_btn.setProperty("flat", True)
+        self.ban_btn.clicked.connect(self.ban)
+        for b in (self.delete_btn, self.dismiss_btn, self.ban_btn):
+            row.addWidget(b)
+        row.addStretch()
+        v.addLayout(row)
+        self.list.currentRowChanged.connect(self.update_buttons)
+        self.reports = []
+        self.update_buttons()
+
+    def fill(self, reports):
+        keep = self.current()
+        self.reports = reports
+        self.list.clear()
+        for r in reports:
+            when = time.strftime("%b %d %H:%M", time.localtime(r["ts"]))
+            where = f" in {r['conv']}" if r["conv"].startswith("#") else (" in a DM" if r["conv"] else "")
+            what = f"Message by {r['user']}{where}:\n\"{r['text']}\"" if r.get("mid") else f"The person {r['user']}"
+            it = QListWidgetItem(f"{what}\nReported by {r['by']} - {r['reason'] or 'no reason given'} - {when}")
+            it.setData(Qt.ItemDataRole.UserRole, r["id"])
+            self.list.addItem(it)
+            if keep and r["id"] == keep["id"]:
+                self.list.setCurrentItem(it)
+        if not reports:
+            it = QListWidgetItem("Nothing to look at - no open reports")
+            it.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.list.addItem(it)
+        self.update_buttons()
+
+    def current(self):
+        it = self.list.currentItem()
+        rid = it.data(Qt.ItemDataRole.UserRole) if it else None
+        return next((r for r in self.reports if r["id"] == rid), None)
+
+    def update_buttons(self, *_):
+        r = self.current()
+        self.delete_btn.setEnabled(bool(r and r.get("mid")))
+        self.dismiss_btn.setEnabled(bool(r))
+        self.ban_btn.setEnabled(bool(r and r.get("user")) and self.win.can("ban"))
+
+    def close_report(self, action):
+        r = self.current()
+        if r:
+            self.win.admin("report_close", id=r["id"], action=action)
+
+    def ban(self):
+        r = self.current()
+        if r and r.get("user"):
+            self.win.moderate("ban", r["user"])
+
+
+class FilterDialog(QDialog):
+    """Admin > Word filter: words people can't post."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.setWindowTitle("Word filter")
+        self.resize(440, 420)
+        v = QVBoxLayout(self)
+        tip = QLabel("Words and phrases that can't be posted, one per line (or separated by commas). "
+                     "Whole words only, capitals don't matter.")
+        tip.setWordWrap(True)
+        tip.setObjectName("topic")
+        v.addWidget(tip)
+        self.words = QTextEdit()
+        v.addWidget(self.words, 1)
+        self.mode = QComboBox()
+        self.mode.addItem("Hide the word (b*******)", "mask")
+        self.mode.addItem("Don't send the message at all", "block")
+        v.addWidget(self.mode)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Close)
+        bb.accepted.connect(lambda: self.win.admin("filter_set", words=self.words.toPlainText(),
+                                                   mode=self.mode.currentData()))
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+
+    def fill(self, msg):
+        self.words.setPlainText(msg.get("words", ""))
+        self.mode.setCurrentIndex(max(0, self.mode.findData(msg.get("mode", "mask"))))
+
+
 def pick_roles(parent, title, text, roles, chosen) -> list | None:
     """A checklist of roles. Returns the chosen role ids, or None if cancelled."""
     dlg = QDialog(parent)
@@ -2155,7 +2288,11 @@ class SettingsDialog(QDialog):
         gone.setStyleSheet("color:#f23f42")
         gone.setProperty("flat", True)
         gone.clicked.connect(self.delete_account)
+        blocked = QPushButton("Blocked people...")
+        blocked.setProperty("flat", True)
+        blocked.clicked.connect(self.manage_blocked)
         row.addWidget(pw)
+        row.addWidget(blocked)
         row.addWidget(gone)
         row.addStretch()
         form.addRow(row)
@@ -2172,6 +2309,16 @@ class SettingsDialog(QDialog):
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
         outer.addWidget(buttons)
+
+    def manage_blocked(self):
+        names = sorted(getattr(self.win, "blocked", set()), key=str.lower)
+        if not names:
+            QMessageBox.information(self, "Blocked people", "You haven't blocked anyone.\n\n"
+                                    "To block someone, right-click them > Block.")
+            return
+        name, ok = QInputDialog.getItem(self, "Blocked people", "Pick someone to unblock:", names, 0, False)
+        if ok and name:
+            self.win.block(name, False)
 
     def change_password(self):
         vals = password_dialog(self, "Change password", ["Current password", "New password", "New password again"],
@@ -2775,6 +2922,8 @@ class ChatWindow(QMainWindow):
         self.pending_names: list[str] = []              # people waiting for approval
         self.signup_mode = ""
         self.signups_dlg: SignupsDialog | None = None
+        self.reports_dlg = None
+        self.filter_dlg = None
         self.roles_dlg: RolesDialog | None = None
         self.my_game = ""                               # what we last told the server we're playing
         self.game_busy = False
@@ -3248,6 +3397,7 @@ class ChatWindow(QMainWindow):
             ("New channel...", self.create_room, None),
             (f"Check for updates (you have {updater.VERSION})...", self.check_updates, None),
             ("Open Campfire in a browser", lambda: QDesktopServices.openUrl(QUrl(self.website())), None),
+            ("Rules and contact...", self.show_rules, None),
             ("Log out", self.logout, None),
             ("Quit", QApplication.quit, "Ctrl+Q"),
         ):
@@ -3312,7 +3462,7 @@ class ChatWindow(QMainWindow):
         for b in (getattr(self, "room_add", None), getattr(self, "voice_add", None)):
             if b is not None:
                 b.setVisible(self.can("channels"))
-        show = self.is_admin or bool(self.my_perms & {"approve", "ban", "channels"})
+        show = self.is_admin or bool(self.my_perms & {"approve", "ban", "channels", "messages"})
         if show and getattr(self, "admin_menu", None) is None:
             self.build_admin_menu()
         if getattr(self, "admin_menu", None) is not None:
@@ -3337,6 +3487,9 @@ class ChatWindow(QMainWindow):
             ("Unban IP address...", lambda: self.ask_then("Unban IP", "IP address or username:",
                                                            lambda n: self.admin("unipban", user=n)), "ban"),
             ("Clear this channel's history", lambda: self.clear_room(self.current), "channels"),
+            ("Reports...", self.open_reports, "messages"),
+            ("Word filter...", self.open_filter, "admin"),
+            ("Rules and contact...", self.edit_rules, "admin"),
             ("Update server...", self.check_server_update, "admin"),
         ):
             act = QAction(text, self)
@@ -3344,6 +3497,90 @@ class ChatWindow(QMainWindow):
             act.triggered.connect(slot)
             m.addAction(act)
         self.admin_menu = m
+
+    # ---------------------------------------------------------- safety: block, report, rules
+    def block(self, name, on):
+        if on and QMessageBox.question(
+                self, f"Block {name}",
+                f"Block {name}?\n\nYou won't see their messages, and they can't message you or send you "
+                "friend requests. They aren't told.") != QMessageBox.StandardButton.Yes:
+            return
+        self.conn.send(t="block", user=name, on=on)
+        if on:                                     # their messages disappear here straight away
+            for msgs in self.convs.values():
+                msgs[:] = [x for x in msgs if x.get("user") != name]
+            self.redraw()
+
+    def report(self, message=None, user=None):
+        who = message["user"] if message else user
+        what = "this message" if message else who
+        reasons = ["Harassment or bullying", "Hate", "Sexual content", "Violence or threats", "Spam or scam",
+                   "Something else"]
+        reason, ok = QInputDialog.getItem(self, "Report", f"Why are you reporting {what}?\n"
+                                          "The moderators see your report and what was said.", reasons, 0, False)
+        if not ok:
+            return
+        if reason == "Something else":
+            extra, ok = QInputDialog.getText(self, "Report", "Tell the moderators what's wrong:")
+            if not ok:
+                return
+            reason = extra.strip() or reason
+        if message:
+            self.conn.send(t="report", id=message["id"], reason=reason)
+        else:
+            self.conn.send(t="report", user=user, reason=reason)
+
+    def reports_changed(self, n):
+        old, self.report_count = getattr(self, "report_count", 0), int(n or 0)
+        act = next((a for a in self.admin_menu.actions() if a.data() == "messages" and
+                    a.text().startswith("Reports")), None) if getattr(self, "admin_menu", None) else None
+        if act is not None:
+            act.setText(f"Reports ({self.report_count})..." if self.report_count else "Reports...")
+        if self.report_count > old and self.can("messages"):
+            self.statusBar().showMessage(f"{self.report_count} report{'s' if self.report_count != 1 else ''} "
+                                         "waiting - Admin > Reports", 10000)
+            QApplication.alert(self)
+
+    def open_reports(self):
+        if self.reports_dlg is None:
+            self.reports_dlg = ReportsDialog(self)
+        self.admin("reports")
+        self.reports_dlg.show()
+        self.reports_dlg.raise_()
+
+    def open_filter(self):
+        if self.filter_dlg is None:
+            self.filter_dlg = FilterDialog(self)
+        self.admin("filter_get")
+        self.filter_dlg.show()
+        self.filter_dlg.raise_()
+
+    def show_rules(self):
+        contact = getattr(self, "contact", "")
+        QMessageBox.information(self, "Rules and contact",
+                                (getattr(self, "rules_text", "") or "No rules set") + "\n\n" +
+                                (f"Contact the moderators: {contact}" if contact else
+                                 "To reach the moderators, report a message or a person (right-click > Report)."))
+
+    def edit_rules(self):
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Rules and contact")
+        dlg.resize(520, 460)
+        v = QVBoxLayout(dlg)
+        v.addWidget(heading("Rules - new people agree to these before their account is made"))
+        rules = QTextEdit()
+        rules.setPlainText(getattr(self, "rules_text", ""))
+        v.addWidget(rules, 1)
+        v.addWidget(heading("Contact - shown in the app (an email, for the app stores)"))
+        contact = QLineEdit(getattr(self, "contact", ""))
+        contact.setPlaceholderText("e.g. you@example.com")
+        v.addWidget(contact)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        v.addWidget(bb)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.admin("rules_set", rules=rules.toPlainText(), contact=contact.text())
 
     def check_server_update(self):
         if not self.server_has("server_update"):
@@ -3395,6 +3632,8 @@ class ChatWindow(QMainWindow):
         conn.failed.connect(self.on_disconnected)
 
     def apply_login(self, login: dict):
+        self.blocked = set(login.get("blocked", []))
+        self.report_count = int(login.get("reports", 0) or 0)
         self.me = login["user"]
         self.reconnect_delay = 1
         self.statusBar().showMessage("Connected", 3000)
@@ -3408,6 +3647,8 @@ class ChatWindow(QMainWindow):
         self.pending_names = login.get("pending", [])
         self.signup_mode = login.get("signup", "")
         self.admin_controls()
+        waiting, self.report_count = self.report_count, 0
+        QTimer.singleShot(4000, lambda: self.reports_changed(waiting))
         if self.pending_names:
             QTimer.singleShot(3500, lambda: self.statusBar().showMessage(
                 f"{len(self.pending_names)} waiting to join - Admin > Sign-ups and invites", 30000))
@@ -3483,7 +3724,9 @@ class ChatWindow(QMainWindow):
         self.last_seq = seq
         kind = msg.get("t")
         if kind == "hello":
-            self.conn.send(t="login", user=self.me, **{"pass": self.password})
+            # you already agreed to the rules when you made the account (only matters if the server's
+            # data was reset and the account has to be made again)
+            self.conn.send(t="login", user=self.me, **{"pass": self.password}, accept_rules=True)
         elif kind == "login_ok":
             self.apply_login(msg)
         elif kind == "login_fail":
@@ -3598,6 +3841,20 @@ class ChatWindow(QMainWindow):
         elif kind == "config":
             self.giphy_key = msg.get("giphy_key", "")
             self.https_domain = msg.get("https_domain", "")
+            self.rules_text = msg.get("rules", "")
+            self.contact = msg.get("contact", "")
+        elif kind == "blocked":
+            self.blocked = set(msg.get("names", []))
+            self.refresh_dms()
+        elif kind == "report_count":
+            self.reports_changed(msg.get("count", 0))
+        elif kind == "reports":
+            self.reports_changed(msg.get("count", 0))
+            if self.reports_dlg is not None:
+                self.reports_dlg.fill(msg.get("reports", []))
+        elif kind == "filter":
+            if self.filter_dlg is not None:
+                self.filter_dlg.fill(msg)
         elif kind == "admin_changed":
             self.is_admin = bool(msg["admin"])
             self.update_title()
@@ -4873,6 +5130,11 @@ class ChatWindow(QMainWindow):
             if m["user"] == self.me:
                 menu.addAction("Edit message", lambda: self.start_edit(m))
             menu.addSeparator()
+            if m.get("user") and m["user"] != self.me and self.server_has("safety"):
+                menu.addAction("Report message...", lambda: self.report(message=m))
+                if m["user"] not in self.blocked:
+                    menu.addAction(f"Block {m['user']}", lambda: self.block(m["user"], True))
+                menu.addSeparator()
         menu.addAction("Copy text", lambda: QApplication.clipboard().setText(m["text"]))
         if self.can_delete(m):
             label = "Delete message" if m["user"] == self.me else f"Delete {m['user']}'s message"
@@ -5586,6 +5848,13 @@ class ChatWindow(QMainWindow):
             menu.addAction("Remove friend", lambda: self.conn.send(t="friend_remove", user=name))
         else:
             menu.addAction("Add friend", lambda: self.conn.send(t="friend_request", to=name))
+        if self.server_has("safety"):
+            menu.addSeparator()
+            if name in self.blocked:
+                menu.addAction("Unblock", lambda: self.block(name, False))
+            else:
+                menu.addAction("Block", lambda: self.block(name, True))
+            menu.addAction("Report...", lambda: self.report(user=name))
         g = self.current_group()
         if widget is self.member_list and g and g["owner"] == self.me:
             gid = int(self.current[2:])

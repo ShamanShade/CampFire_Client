@@ -310,3 +310,11 @@ button.danger.outline { background: transparent; color: #f23f42; border: 1px sol
 .mention { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
 button.react.mine { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .msg.flash { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+#rulesrow { display: flex; flex-direction: column; gap: 6px; }
+#rulesrow.hidden { display: none; }
+#rulestext, .rules { white-space: pre-wrap; max-height: 190px; overflow: auto; background: var(--panel); border-radius: 8px;
+  padding: 8px 10px; font-size: .85em; text-align: left; }
+.quote.reported { background: var(--panel); border-left: 3px solid var(--bad); padding: 6px 8px; border-radius: 4px; white-space: pre-wrap; }
+.picklist.reports .rep { padding: 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.row.wrap { flex-wrap: wrap; }
+@media (hover: none) { .msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }

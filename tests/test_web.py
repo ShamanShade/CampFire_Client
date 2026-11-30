@@ -150,13 +150,13 @@ def protocol(port):
     bob = Desktop(port)
     assert bob.hello["t"] == "hello" and "web" in bob.hello["features"], bob.hello
     assert bob.hello_after < 0.8, bob.hello_after       # the app's "server on this PC" check waits 0.8 s
-    bob.send(t="login", user="bob", **{"pass": "secret"})
+    bob.send(t="login", accept_rules=True, user="bob", **{"pass": "secret"})
     bob.wait("login_ok")
 
     # a browser logs in over a WebSocket and gets a token for files
     web = WS(port)
     assert web.wait("hello")["t"] == "hello"
-    web.send(t="login", user="alice", **{"pass": "secret"})
+    web.send(t="login", accept_rules=True, user="alice", **{"pass": "secret"})
     ok = web.wait("login_ok")
     assert ok["admin"]
     token = web.wait("web_token")["token"]
@@ -209,7 +209,7 @@ def protocol(port):
     # someone else's DM file isn't reachable with your token
     carl = WS(port)
     carl.wait("hello")
-    carl.send(t="login", user="carl", **{"pass": "secret"})
+    carl.send(t="login", accept_rules=True, user="carl", **{"pass": "secret"})
     carl.wait("login_ok")
     ctok = carl.wait("web_token")["token"]
     assert http(port, f"/file/{hfid}/evil.html?t={ctok}")[0] == 404
@@ -241,7 +241,7 @@ def browser(port, shots):
         return
     chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
     bob = Desktop(port)
-    bob.send(t="login", user="bob", **{"pass": "secret"})
+    bob.send(t="login", accept_rules=True, user="bob", **{"pass": "secret"})
     bob.wait("login_ok")
     with sync_playwright() as p:
         flags = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
@@ -359,6 +359,12 @@ def browser(port, shots):
         phone.fill("#user", "dana")
         phone.fill("#pass", "secret")
         phone.click("#loginbtn")
+        # a new account: the server's rules show and must be agreed to
+        phone.wait_for_selector("#rulesrow:not(.hidden) >> text=zero tolerance")
+        phone.click("#loginbtn")
+        phone.wait_for_selector("#loginerr >> text=Tick")
+        phone.check("#agree")
+        phone.click("#loginbtn")
         phone.wait_for_selector(".msg >> text=hey alice")
         assert not phone.locator("#side").is_visible() or phone.evaluate(
             "document.getElementById('side').getBoundingClientRect().right <= 0")
@@ -474,19 +480,48 @@ def features_test(page, bob, shots, port):
     page.uncheck(f".modal input[value='{rid}']")
     page.click(".modal button >> text=Save")
     page.wait_for_selector("#side .item[data-key='#music'] .tag >> text=🔒", state="detached")
+    # report a message from its menu (right-click; press and hold on phones), block from it too
+    bob.send(t="msg", room="#general", text="rude words")
+    rude = bob.wait("msg", text="rude words")
+    page.click(".msg >> text=rude words", button="right")
+    page.click(".menu div >> text=Report message...")
+    page.check(".modal input[value='Spam or scam']")
+    page.click(".modal button >> text=Send report")
+    page.wait_for_selector(".toast >> text=moderators")
+    page.click("#me button[title=Settings]")
+    page.click(".modal button >> text=Reports")
+    page.wait_for_selector("[data-kind=reports] .rep >> text=rude words")
+    assert "Spam or scam" in page.inner_text("[data-kind=reports] .rep")
+    page.click("[data-kind=reports] .rep button >> text=Delete the message")
+    bob.wait("msg_deleted", id=rude["id"])
+    page.wait_for_selector("[data-kind=reports] >> text=no open reports")
+    page.keyboard.press("Escape")
+    page.click("#people .person[title^=bob]", button="right")
+    page.once("dialog", lambda d: d.accept())                               # "Block bob?"
+    page.click(".menu div >> text=Block")
+    page.wait_for_function("() => window.Campfire.blocked.includes('bob')")
+    bob.send(t="dm", to="alice", text="psst")
+    assert "can't message" in bob.wait("error")["msg"]
+    page.click("#me button[title=Settings]")
+    page.click(".modal button >> text=Blocked people")
+    page.click(".modal .pend button >> text=Unblock")
+    page.wait_for_function("() => window.Campfire.blocked.length === 0")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+
     # sign-ups: switch to approval, someone asks, the page approves them; invite codes
     page.click("#me button[title=Settings]")
     page.click(".modal button >> text=Sign-ups and invites")
     page.select_option("[data-kind=signups] select", "approval")
     page.wait_for_function("() => window.Campfire.signup === 'approval'")
     zed = Desktop(port)
-    zed.send(t="login", user="zed", **{"pass": "secret"})
+    zed.send(t="login", accept_rules=True, user="zed", **{"pass": "secret"})
     fail = zed.wait("login_fail")
     assert fail.get("pending"), fail
     page.wait_for_selector("[data-kind=signups] .pend >> text=zed")
     page.click("[data-kind=signups] .pend button >> text=Approve")
     page.wait_for_selector("[data-kind=signups] >> text=Nobody is waiting")
-    zed.send(t="login", user="zed", **{"pass": "secret"})
+    zed.send(t="login", accept_rules=True, user="zed", **{"pass": "secret"})
     zed.wait("login_ok")
     page.click("[data-kind=signups] button >> text=Make a code")
     page.wait_for_selector("[data-kind=signups] code")
