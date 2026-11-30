@@ -152,6 +152,17 @@ for a few seconds and reconnects by themselves; accounts, messages and files are
 
 If the app says the server needs updating (or shows "Unknown command"), this is the fix.
 
+## Phone apps (Android and iPhone)
+
+The website packaged as real apps (`mobile/`), built by GitHub on every push. A test **Campfire.apk**
+for Android is on the [mobile pre-release](https://github.com/ShamanShade/CampFire_Client/releases/tag/mobile).
+Getting onto Google Play and the App Store: see **[MOBILE.md](MOBILE.md)**.
+
+Safety tools the stores require (and good to have anyway): people agree to the server's rules when
+they make an account; anyone can **report** a message or a person and **block** people (right-click,
+or press and hold on a phone); moderators handle reports in **Admin > Reports**; admins set a
+**word filter** and the rules and contact in the Admin menu.
+
 ## Running the server on a rented server (Vultr, etc.)
 
 So it's up when your PC is off. Any small Linux server works; these steps are for Vultr.
@@ -552,6 +563,8 @@ python tests/test_games.py                # game detection + 'Playing ...' betwe
 python tests/test_https.py                # DuckDNS + certificate (stand-in Let's Encrypt), then the GitHub site over https
 QT_QPA_PLATFORM=offscreen python tests/test_netcheck.py           # fake router and reachability service
 QT_QPA_PLATFORM=offscreen python tests/test_login.py
+python tests/test_safety_server.py       # rules on sign-up, block, report, word filter
+QT_QPA_PLATFORM=offscreen python tests/test_safety_gui.py
 python tests/test_headless_update.py     # Admin > Update server... on a server without its window
 python tests/test_features_server.py      # sign-ups, replies, reactions, editing, typing, roles, private channels
 QT_QPA_PLATFORM=offscreen python tests/test_features_gui.py

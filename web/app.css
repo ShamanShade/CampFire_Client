@@ -318,3 +318,14 @@ button.react.mine { border-color: var(--accent); background: color-mix(in srgb, 
 .picklist.reports .rep { padding: 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
 .row.wrap { flex-wrap: wrap; }
 @media (hover: none) { .msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+
+/* ---- inside the Android / iPhone app: keep clear of the notch, status bar and home indicator */
+body.native { --sa-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --sa-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --sa-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --sa-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  background: var(--panel); overscroll-behavior: none; }
+body.native #app, body.native #login { box-sizing: border-box; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); }
+body.native #toasts { bottom: calc(var(--sa-bottom) + 90px); }
+body.native, body.native button, body.native .item, body.native .person { -webkit-tap-highlight-color: transparent; }
+body.native .item, body.native .person { min-height: 40px; }      /* finger-sized */

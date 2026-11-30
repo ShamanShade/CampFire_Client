@@ -349,6 +349,9 @@ def github_site(pnum):
             page.fill("#pass", "secret")
             page.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" else None)
             page.click("#loginbtn")
+            page.wait_for_selector("#rulesrow:not(.hidden)", timeout=10000)      # a new account: agree first
+            page.check("#agree")
+            page.click("#loginbtn")
             try:
                 page.wait_for_selector("#app:not(.hidden)", timeout=10000)
             except Exception:

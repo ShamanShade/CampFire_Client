@@ -376,11 +376,77 @@ def browser(port, shots):
             phone.screenshot(path=os.path.join(shots, "web_phone_menu.png"))
         phone.click("#side .item >> text=music")
         phone.wait_for_selector("#title >> text=#music")
+        app_test(b, port, errors, shots)
         b.close()
     errors = [e for e in errors if "ERR_TUNNEL" not in e and "ERR_NAME_NOT_RESOLVED" not in e and "ERR_PROXY" not in e]
     assert not errors, errors
     bob.sock.close()
     print("web browser ok")
+
+
+FAKE_CAPACITOR = """
+window.__native = { calls: [], listeners: {}, notes: [] };
+const ok = (v) => Promise.resolve(v);
+window.Capacitor = {
+  isNativePlatform: () => true, getPlatform: () => "android",
+  Plugins: {
+    App: { addListener: (ev, fn) => { window.__native.listeners[ev] = fn; return ok({ remove() { } }); },
+           minimizeApp: () => { window.__native.calls.push("minimize"); return ok(); } },
+    StatusBar: { setStyle: () => ok(), setBackgroundColor: () => ok() },
+    LocalNotifications: { requestPermissions: () => ok({ display: "granted" }), addListener: () => ok({}),
+                          schedule: (o) => { window.__native.notes.push(o); return ok(); } },
+    Call: { start: (o) => { window.__native.calls.push("start:" + o.title); return ok(); },
+            stop: () => { window.__native.calls.push("stop"); return ok(); } },
+  },
+};
+document.addEventListener("DOMContentLoaded", () => {     // like Capacitor's SystemBars does on Android
+  document.documentElement.style.setProperty("--safe-area-inset-top", "30px");
+  document.documentElement.style.setProperty("--safe-area-inset-bottom", "20px");
+});
+"""
+
+
+def app_test(b, port, errors, shots):
+    """The page inside the Android app (mobile/): a pretend window.Capacitor stands in for the real one."""
+    app = b.new_page(viewport={"width": 390, "height": 780}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    app.on("pageerror", lambda e: errors.append(str(e)))
+    app.add_init_script(FAKE_CAPACITOR)
+    app.goto(f"http://127.0.0.1:{port}/")
+    app.fill("#user", "dana")
+    app.fill("#pass", "secret")
+    app.click("#loginbtn")
+    app.wait_for_selector("#app:not(.hidden)")
+    assert app.evaluate("() => document.body.classList.contains('native-android')")
+    top = app.evaluate("() => getComputedStyle(document.getElementById('app')).paddingTop")
+    bottom = app.evaluate("() => getComputedStyle(document.getElementById('app')).paddingBottom")
+    assert (top, bottom) == ("30px", "20px"), (top, bottom)
+    # Android's back button closes what's open first, then leaves the app
+    app.click("#openside")
+    app.wait_for_function("() => document.body.classList.contains('show-side')")
+    app.evaluate("() => window.__native.listeners.backButton()")
+    app.wait_for_function("() => !document.body.classList.contains('show-side')")
+    app.evaluate("() => window.__native.listeners.backButton()")
+    assert app.evaluate("() => window.__native.calls") == ["minimize"]
+    # press and hold a message: its menu
+    msg = app.locator(".msg").last
+    box = msg.bounding_box()
+    cx, cy = box["x"] + 60, box["y"] + box["height"] / 2
+    app.evaluate("""([x, y]) => { const t = document.elementFromPoint(x, y);
+        const touch = new Touch({ identifier: 1, target: t, clientX: x, clientY: y });
+        t.dispatchEvent(new TouchEvent('touchstart', { touches: [touch], bubbles: true })); }""", [cx, cy])
+    app.wait_for_selector(".menu div >> text=Reply")
+    if shots:
+        app.screenshot(path=os.path.join(shots, "app_menu.png"))
+    app.keyboard.press("Escape")
+    app.evaluate("() => closePops()")
+    # joining voice starts the "In a call" service, leaving stops it
+    app.evaluate("() => joinVoice('Lounge')")
+    app.wait_for_function("() => window.__native.calls.includes('start:In Lounge')")
+    app.evaluate("() => leaveVoice()")
+    app.wait_for_function("() => window.__native.calls.includes('stop')")
+    if shots:
+        app.screenshot(path=os.path.join(shots, "app_android.png"))
+    app.close()
 
 
 def features_test(page, bob, shots, port):

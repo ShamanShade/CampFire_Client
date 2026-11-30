@@ -42,6 +42,7 @@ const S = {                         // everything we know
   replyTo: null, editing: null, typing: {}, typedAt: 0, reactTarget: null,
   blocked: [], reportCount: 0, reports: [], rules: "", contact: "",
 };
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const QUICK_REACTIONS = ["👍", "❤️", "😂", "🔥", "😮", "😢", "🎉"];
 const PERM_LABELS = { channels: "Create and delete channels", messages: "Delete other people's messages", kick: "Kick people",
   mute: "Mute people", ban: "Ban people", approve: "Approve new accounts and make invite codes", private: "See every private channel" };
@@ -152,7 +153,7 @@ function look() { return Object.assign({ theme: "Campfire", accent: "", size: "N
 function applyLook() {
   const l = look();
   document.documentElement.dataset.theme = l.theme;
-  document.documentElement.style.setProperty("--accent", l.accent || (l.theme === "Campfire" ? "#e8742c" : "#5865f2"));
+  document.documentElement.style.setProperty("--accent", l.accent || (l.theme === "Campfire" ? "#f0782f" : "#5865f2"));
   document.body.classList.remove("size-Small", "size-Large", "size-Extra");
   if (l.size !== "Normal") document.body.classList.add("size-" + l.size);
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
@@ -455,6 +456,7 @@ function updateTitle() {
   document.title = (n ? `(${n}) ` : "") + (S.current ? convName(S.current) + " - " : "") + "Campfire";
 }
 function notify(title, body, key) {
+  if (NATIVE) { nativeNotify(title, body, key); return; }
   if (!look().notify || !("Notification" in window) || Notification.permission !== "granted") return;
   try {
     const n = new Notification(title, { body: (body || "").slice(0, 200), icon: "icon.png", tag: key || "campfire" });
@@ -1554,6 +1556,7 @@ async function joinVoice(chan) {
   V.chan = chan;
   send({ t: "voice_join", channel: chan, muted: V.muted, deaf: V.deaf });
   renderSide(); renderVoiceBar(); renderHeader();
+  nativeCall(true, chan);
 }
 function leaveVoice(quiet) {
   if (!V.chan) return;
@@ -1561,6 +1564,7 @@ function leaveVoice(quiet) {
   send({ t: "voice_leave" });
   V.chan = "";
   stopAudio();
+  nativeCall(false);
   if (!quiet) { renderSide(); renderVoiceBar(); renderHeader(); }
 }
 async function startAudio() {
@@ -1671,7 +1675,7 @@ function renderVoiceBar() {
   if (bar) bar.replaceWith(fresh); else $("me")?.before(fresh);
 }
 H.voice_joined = (m) => { V.chan = m.channel; renderSide(); renderVoiceBar(); };
-H.voice_left = (m) => { if (V.chan) { stopAllVideo(true); V.chan = ""; stopAudio(); renderStage(); renderSide(); renderVoiceBar(); renderHeader(); } if (m.reason) toast(m.reason); };
+H.voice_left = (m) => { if (V.chan) { stopAllVideo(true); V.chan = ""; stopAudio(); nativeCall(false); renderStage(); renderSide(); renderVoiceBar(); renderHeader(); } if (m.reason) toast(m.reason); };
 H.voice_data = voiceData;
 window.addEventListener("beforeunload", () => { if (V.chan) send({ t: "voice_leave" }); });
 
@@ -2016,4 +2020,41 @@ if (saved && saved.user) {
   $("user").value = saved.user;
   login(saved.user, saved.pass, true);
 }
-window.Campfire = S;                // handy for debugging (and the tests)
+window.Campfire = S;
+
+// ------------------------------------------------------------------ the Android / iPhone app (Capacitor)
+// The same page runs inside the phone apps (mobile/). There, window.Capacitor has the native bits.
+function nativeCall(on, chan) {
+  const Call = NATIVE && window.Capacitor.Plugins.Call;      // Android only: keeps the mic going in the background
+  if (!Call) return;
+  (on ? Call.start({ title: `In ${chan && chan.startsWith("g:") ? "a call" : chan || "a call"}`, text: "Tap to go back to Campfire" }) : Call.stop())
+    .catch((e) => console.warn(e));
+}
+let nativeNotifId = 1;
+function nativeNotify(title, body, key) {
+  const LN = window.Capacitor.Plugins.LocalNotifications;
+  if (!LN || !look().notify || !document.hidden) return;     // only when the app isn't on screen
+  LN.schedule({ notifications: [{ id: nativeNotifId++ % 2000000000, title, body: (body || "").slice(0, 200), extra: { key: key || "" } }] })
+    .catch(() => { });
+}
+if (NATIVE) {
+  document.body.classList.add("native", "native-" + window.Capacitor.getPlatform());
+  const P = window.Capacitor.Plugins;
+  P.StatusBar?.setStyle({ style: "DARK" }).catch(() => { });
+  if (window.Capacitor.getPlatform() === "android") P.StatusBar?.setBackgroundColor({ color: "#1b1715" }).catch(() => { });
+  P.LocalNotifications?.requestPermissions().catch(() => { });
+  P.LocalNotifications?.addListener("localNotificationActionPerformed", (a) => {
+    const key = a.notification?.extra?.key; if (key && S.me) openConv(key);
+  });
+  // Android's back button: close whatever is open, then leave the app (it keeps running, like other chat apps)
+  P.App?.addListener("backButton", () => {
+    const modalBg = $("modalbg") || document.querySelector(".modal")?.parentElement;
+    if (document.querySelector(".pop")) closePops();
+    else if (modalBg && modalBg.parentElement === document.body) modalBg.remove();
+    else if (document.body.classList.contains("show-side") || document.body.classList.contains("show-people")) closeDrawers();
+    else if (S.replyTo || S.editing) cancelCompose();
+    else P.App.minimizeApp();
+  });
+  // coming back to the app: reconnect at once if the connection died while it was in the background
+  P.App?.addListener("resume", () => { if (S.creds && (!S.ws || S.ws.readyState > 1)) connect(); });
+}                // handy for debugging (and the tests)
