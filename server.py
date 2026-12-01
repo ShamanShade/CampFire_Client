@@ -63,6 +63,7 @@ Breaking these gets your messages removed and your account banned.
 Report anything that breaks them: right-click (or press and hold) a message or a person > Report.
 Block anyone you don't want to hear from: right-click them > Block."""
 FILTER_MODES = ("mask", "block")                  # hide the word with *** / refuse the message
+REPORT_DAYS = 90                                  # reports are deleted after this many days
 MAX_OPEN_REPORTS = 20                             # per person, so reports can't be used to flood
 SIGNUP_MODES = ("open", "approval", "invite")      # anyone / an admin approves (or an invite code) / invite code only
 MAX_REACTIONS = 20                                 # different emoji on one message
@@ -610,6 +611,12 @@ class Store:
             return self.db.execute("SELECT COUNT(*) FROM reports WHERE status='open'").fetchone()[0]
         return self.db.execute("SELECT COUNT(*) FROM reports WHERE status='open' AND by=?", (by,)).fetchone()[0]
 
+    def prune_reports(self, days=REPORT_DAYS):
+        """Reports are kept REPORT_DAYS days (see web/delete-account.html), then deleted."""
+        n = self.db.execute("DELETE FROM reports WHERE ts < ?", (time.time() - days * 86400,)).rowcount
+        self.db.commit()
+        return n
+
     def reports(self, status="open", limit=200):
         rows = self.db.execute(
             """SELECT r.*, a.name AS by_name, t.name AS target_name FROM reports r
@@ -724,6 +731,8 @@ class Store:
         self.db.execute("DELETE FROM group_members WHERE uid=?", (uid,))
         self.db.execute("DELETE FROM user_roles WHERE uid=?", (uid,))
         self.db.execute("DELETE FROM reactions WHERE uid=?", (uid,))
+        self.db.execute("DELETE FROM blocks WHERE uid=? OR blocked=?", (uid, uid))
+        self.db.execute("UPDATE users SET last_ip='' WHERE id=?", (uid,))
         self.db.commit()
 
     # files
@@ -1385,6 +1394,17 @@ class Server:
 
     def rules(self):
         return self.store.setting("rules") or DEFAULT_RULES
+
+    async def prune_loop(self):
+        """Once a day: delete reports older than REPORT_DAYS."""
+        while True:
+            try:
+                n = self.store.prune_reports()
+                if n:
+                    log.info("deleted %d report(s) older than %d days", n, REPORT_DAYS)
+            except Exception:
+                log.exception("pruning reports failed")
+            await asyncio.sleep(86400)
 
     async def on_ping(self, s, msg):
         s.send({"t": "pong"})
@@ -3068,6 +3088,7 @@ async def start(args, port=None):
     server.port = port
     srv = webserver.Listener(server, args.host, port, MAX_LINE, SNIFF).start()
     server.background = asyncio.get_running_loop().create_task(server.https_loop())
+    server.housekeeping = asyncio.get_running_loop().create_task(server.prune_loop())
     log.info("Campfire server listening on %s:%d (app, website and https on the same port)", args.host or "*", port)
     return server, srv
 

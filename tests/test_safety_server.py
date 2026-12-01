@@ -9,6 +9,8 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
+sys.path.insert(0, ROOT)
+DB = None
 
 from test_server import C, free_port  # noqa: E402
 from test_features_server import run_server  # noqa: E402
@@ -120,12 +122,18 @@ async def main(port):
     boss.send(t="admin", cmd="rules_set", rules="Be nice.", contact="mods@example.com")
     cfg = await amy.wait_for("config")
     assert cfg["rules"] == "Be nice." and cfg["contact"] == "mods@example.com"
+    # old reports are deleted after 90 days
+    import sqlite3, time, server
+    st = server.Store(DB)
+    st.db.execute("UPDATE reports SET ts=?", (time.time() - 91 * 86400,))
+    st.db.commit()
+    assert st.prune_reports() >= 2 and st.db.execute("SELECT COUNT(*) FROM reports").fetchone()[0] == 0
     print("safety server tests passed")
 
 
 if __name__ == "__main__":
     port = free_port()
-    db = os.path.join(tempfile.mkdtemp(), "safety.db")
+    db = DB = os.path.join(tempfile.mkdtemp(), "safety.db")
     proc = run_server(port, db, "--signup", "open", "--admin", "boss")
     try:
         asyncio.run(main(port))
