@@ -54,7 +54,12 @@ jobs:
       - name: Signing key (if set up)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          HAS_STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
         run: |
+          # which signing secrets this build can see (names only, never the values)
+          echo "::notice title=Android signing secrets::ANDROID_KEYSTORE_BASE64=$([ -n "$KEYSTORE_B64" ] && echo set || echo MISSING) ANDROID_KEYSTORE_PASSWORD=$([ "$HAS_STORE_PW" = true ] && echo set || echo MISSING) ANDROID_KEY_ALIAS=$([ "$HAS_ALIAS" = true ] && echo set || echo MISSING) ANDROID_KEY_PASSWORD=$([ "$HAS_KEY_PW" = true ] && echo set || echo MISSING)"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
             echo "CAMPFIRE_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
