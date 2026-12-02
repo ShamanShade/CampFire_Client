@@ -181,8 +181,9 @@ video.media { cursor: auto; max-height: 360px; }
 #picker .credit { color: var(--muted); font-size: .72em; text-align: right; padding: 0 8px 6px; }
 .card { width: 300px; overflow: hidden; }
 .card .banner { height: 60px; }
-.card .banner.pic { height: 106px; }
-.card .banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .banner.pic { height: auto; }
+/* as tall as the picture's shape needs, so it isn't cut off (very tall or wide ones still are) */
+.card .banner img { width: 100%; height: auto; min-height: 75px; max-height: 170px; object-fit: cover; display: block; }
 .card .cavw { position: relative; width: 84px; height: 84px; margin: -42px 0 0 14px; }
 .card .cav { width: 84px; height: 84px; border-radius: 50%; border: 6px solid var(--panel); object-fit: cover;
   background: var(--panel); display: block; }

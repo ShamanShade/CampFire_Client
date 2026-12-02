@@ -1418,6 +1418,7 @@ class BannerLabel(QLabel):
     """The top of a profile card: a picture (GIFs play), or a colour."""
 
     W = 300
+    MIN_H, MAX_H = 75, 170
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1435,7 +1436,10 @@ class BannerLabel(QLabel):
             self.setFixedSize(self.W, 60)
             self.setStyleSheet(f"background:{color}; border-top-left-radius:8px; border-top-right-radius:8px")
             return
-        self.setFixedSize(self.W, 106)
+        # as tall as the picture's shape needs, so it isn't cut off (very tall or wide ones still are)
+        size = QImage.fromData(raw).size()
+        h = round(self.W * size.height() / size.width()) if size.width() > 0 else 106
+        self.setFixedSize(self.W, max(self.MIN_H, min(self.MAX_H, h)))
         self.setStyleSheet(f"background:{color}")
         if is_gif(raw) and settings.value("media/animate", True, type=bool):
             self.buf = QBuffer(self)
