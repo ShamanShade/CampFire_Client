@@ -79,7 +79,10 @@ jobs:
           tasks="assembleDebug"
           if [ "$SIGNED" = "1" ]; then tasks="assembleRelease bundleRelease"; fi
           set -o pipefail
-          ./gradlew $tasks --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log" || {
+          # downloads from Google's and Maven's servers fail now and then: one retry before giving up
+          ./gradlew $tasks --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log" ||
+          { echo "::warning::Gradle failed, trying once more"; sleep 20;
+            ./gradlew $tasks --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"; } || {
             # the end of the log, readable in the run's annotations
             echo "::error title=Android build failed::$(grep -E 'error:|FAILURE|What went wrong|e: ' "$RUNNER_TEMP/gradle.log" | head -15 | sed ':a;N;$!ba;s/\n/%0A/g')"
             echo "::error title=Gradle log (end)::$(tail -25 "$RUNNER_TEMP/gradle.log" | sed ':a;N;$!ba;s/\n/%0A/g')"
