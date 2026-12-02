@@ -24,8 +24,8 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher=ShamanShade
-AppPublisherURL=https://github.com/ShamanShade/CampFire_Client
-AppSupportURL=https://github.com/ShamanShade/CampFire_Client
+AppPublisherURL=https://github.com/ShamanShade/Ember
+AppSupportURL=https://github.com/ShamanShade/Ember
 ; per-user only: the server writes its data next to itself, so it must be somewhere it can write
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\{#MyDirName}

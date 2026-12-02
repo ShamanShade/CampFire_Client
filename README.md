@@ -34,7 +34,7 @@ To put one on your desktop: right-click it > **Show more options** > **Send to**
 (create shortcut)**.
 
 **Without Python** (e.g. for friends): on the repo's
-[Releases page](https://github.com/ShamanShade/CampFire_Client/releases/tag/latest) there are three
+[Releases page](https://github.com/ShamanShade/Ember/releases/tag/latest) there are three
 downloads:
 
 - **Campfire-Setup.exe**: the normal installer for the chat app. Double-click it, click through,
@@ -60,7 +60,7 @@ anyway**.
 
 ## Ember in a web browser
 
-The website is on GitHub: **https://shamanshade.github.io/CampFire_Client/**. No install, works on
+The website is on GitHub: **https://shamanshade.github.io/Ember/**. No install, works on
 phones, Chromebooks and school or work PCs, and it has **voice chat**.
 
 It needs https on your server (browsers only let an https page talk to an https server, and only
@@ -77,13 +77,13 @@ in the browser**:
    through your own public address, so at home the website can't reach the server through the
    main name. The second name points at the server PC's address on your home network instead, and
    the certificate covers both. At home (on the server PC, or phones on your Wi-Fi) use
-   `https://shamanshade.github.io/CampFire_Client/?server=campfire-test`. The page remembers it;
+   `https://shamanshade.github.io/Ember/?server=campfire-test`. The page remembers it;
    to switch back, type the main name in the *Server* box on the login screen. If your browser asks
    to "access devices on your local network", allow it.
 
 That's it: no new router ports (https uses the same port, 55555), the name follows your home IP,
 and the certificate renews itself. The server window then shows the link to share, like
-`https://shamanshade.github.io/CampFire_Client/?server=campfire-shaman`. The website remembers the
+`https://shamanshade.github.io/Ember/?server=campfire-shaman`. The website remembers the
 server, so after the first time the plain address works. To skip the `?server=` part for good, put
 the name in `WEB_SERVER` in `campfire_config.py`.
 
@@ -155,7 +155,7 @@ If the app says the server needs updating (or shows "Unknown command"), this is 
 ## Phone apps (Android and iPhone)
 
 The website packaged as real apps (`mobile/`), built by GitHub on every push. A test **Ember.apk**
-for Android is on the [mobile pre-release](https://github.com/ShamanShade/CampFire_Client/releases/tag/mobile).
+for Android is on the [mobile pre-release](https://github.com/ShamanShade/Ember/releases/tag/mobile).
 Getting onto Google Play and the App Store: see **[MOBILE.md](MOBILE.md)**.
 
 Safety tools the stores require (and good to have anyway): people agree to the server's rules when
@@ -185,7 +185,7 @@ So it's up when your PC is off. Any small Linux server works; these steps are fo
 4. **Install.** Log in with `ssh root@SERVER_IP` and paste:
 
    ```
-   curl -fsSL https://raw.githubusercontent.com/ShamanShade/CampFire_Client/main/tools/install_server.sh | bash -s -- --duckdns campfire-gh0st
+   curl -fsSL https://raw.githubusercontent.com/ShamanShade/Ember/main/tools/install_server.sh | bash -s -- --duckdns campfire-gh0st
    ```
 
    It installs Python, puts Ember in `/opt/campfire`, moves your data into `/var/lib/campfire`,

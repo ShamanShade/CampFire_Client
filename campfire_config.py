@@ -9,7 +9,7 @@ SERVER_HOST = "campfire-gh0st.duckdns.org"   # DuckDNS name: the server keeps it
 SERVER_PORT = 55555
 
 # The website, hosted on GitHub Pages (published by .github/workflows/pages.yml).
-WEB_URL = "https://shamanshade.github.io/CampFire_Client/"
+WEB_URL = "https://shamanshade.github.io/Ember/"
 # The server's DuckDNS name (e.g. "campfire-shaman"), once https is set up in the server window.
 # The website connects there. Empty: the website asks for it (or use WEB_URL?server=NAME).
 WEB_SERVER = "campfire-gh0st"

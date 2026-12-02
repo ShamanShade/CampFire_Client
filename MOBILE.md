@@ -4,14 +4,14 @@ The phone apps are the website (`web/`) packaged with Capacitor (`mobile/`). Git
 on every push (`.github/workflows/mobile.yml`), so you don't need Android Studio or a Mac.
 
 - **Right now:** every build puts an installable **Ember.apk** on the
-  [mobile pre-release](https://github.com/ShamanShade/CampFire_Client/releases/tag/mobile).
+  [mobile pre-release](https://github.com/ShamanShade/Ember/releases/tag/mobile).
   Open that page on an Android phone, tap the file, and allow installs from your browser.
 - **Google Play and the App Store:** follow the steps below once. After that, every push sends a
   new build to Google Play (internal testing) and to TestFlight automatically.
 
 Things both stores check that are already in the app: agreeing to rules on sign-up, reporting
 messages and people, blocking, a word filter, deleting your account in the app, a privacy policy
-(`https://shamanshade.github.io/CampFire_Client/privacy.html`) and a contact.
+(`https://shamanshade.github.io/Ember/privacy.html`) and a contact.
 
 **Before you submit:** in the desktop app, **Admin > Rules and contact...**, set a contact email
 (both stores want a real one), and keep the server online all the time (the Vultr server).
@@ -50,7 +50,7 @@ or give the reviewers an invite code in the notes). Put something in #general so
    Testing > Internal testing*, create a release, and upload **Ember.aab** by hand (Google wants
    the very first one uploaded by hand). Accept *Play App Signing*.
 5. **App content** (Play Console > Policy > App content):
-   - *Privacy policy:* `https://shamanshade.github.io/CampFire_Client/privacy.html`
+   - *Privacy policy:* `https://shamanshade.github.io/Ember/privacy.html`
    - *App access:* "All or some functionality is restricted" > the reviewer account from step 1.
    - *Ads:* no ads.
    - *Content rating:* fill in the questionnaire. Say yes to "users can interact / exchange messages"
@@ -95,7 +95,7 @@ or give the reviewers an invite code in the notes). Put something in #general so
 6. **App Privacy:** data collected = contact info? no; user content (messages, photos, audio for
    calls - not stored), identifiers (username), not used for tracking.
 7. **Version page:** screenshots (6.9" iPhone, at least 1), description, keywords, support URL
-   (`https://github.com/ShamanShade/CampFire_Client/issues` works), pick the TestFlight build.
+   (`https://github.com/ShamanShade/Ember/issues` works), pick the TestFlight build.
 8. **Review notes:** the reviewer account from step 1, and: "Ember is a chat app for friend
    groups: text channels, direct messages, voice and video calls. Report: press and hold a
    message > Report. Block: press and hold a person > Block. Moderators see reports in Settings >

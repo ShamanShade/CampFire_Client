@@ -23,8 +23,8 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher=ShamanShade
-AppPublisherURL=https://github.com/ShamanShade/CampFire_Client
-AppSupportURL=https://github.com/ShamanShade/CampFire_Client
+AppPublisherURL=https://github.com/ShamanShade/Ember
+AppSupportURL=https://github.com/ShamanShade/Ember
 ; no admin needed: installs for the current user in %LocalAppData%\Programs\Campfire
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog

@@ -28,7 +28,7 @@ try:
 except ImportError:
     VERSION = "dev"
 
-REPO = "ShamanShade/CampFire_Client"
+REPO = "ShamanShade/Ember"
 RELEASE_BASE = f"https://github.com/{REPO}/releases/download/latest"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases"
 

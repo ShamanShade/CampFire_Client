@@ -30,7 +30,7 @@ try:
 except ImportError:
     VERSION = "dev"
 
-REPO = "ShamanShade/CampFire_Client"
+REPO = "ShamanShade/Ember"
 RELEASE_BASE = f"https://github.com/{REPO}/releases/download/latest"
 ZIP_NAME = "Campfire-Windows.zip"
 SETUP_NAME = "Campfire-Server-Setup.exe"

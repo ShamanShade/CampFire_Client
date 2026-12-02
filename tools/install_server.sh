@@ -2,7 +2,7 @@
 # Ember Server on a rented Linux server (Vultr, Hetzner, DigitalOcean... Ubuntu or Debian).
 #
 # On the server, as root:
-#   curl -fsSL https://raw.githubusercontent.com/ShamanShade/CampFire_Client/main/tools/install_server.sh | bash -s -- --duckdns campfire-gh0st --admin YourName
+#   curl -fsSL https://raw.githubusercontent.com/ShamanShade/Ember/main/tools/install_server.sh | bash -s -- --duckdns campfire-gh0st --admin YourName
 #
 # Options:
 #   --duckdns NAME    your DuckDNS name: the server points it at itself and gets a free https certificate
@@ -17,7 +17,7 @@
 # Everything lives in /opt/campfire (the code) and /var/lib/campfire (campfire.db, uploaded files).
 set -euo pipefail
 
-REPO="https://github.com/ShamanShade/CampFire_Client.git"
+REPO="https://github.com/ShamanShade/Ember.git"
 APP=/opt/campfire/app
 DATA=/var/lib/campfire
 PORT=55555

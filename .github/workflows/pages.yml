@@ -1,5 +1,5 @@
 # Publishes the Ember website (web/) to GitHub Pages:
-#   https://shamanshade.github.io/CampFire_Client/
+#   https://shamanshade.github.io/Ember/
 # One-time setup on GitHub: Settings > Pages > Build and deployment > Source: "GitHub Actions".
 name: Website
 
