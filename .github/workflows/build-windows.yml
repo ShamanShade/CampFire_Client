@@ -63,7 +63,7 @@ jobs:
           }
           Stop-Process -Id $s.Id -Force
           if (-not $ok) { throw "Campfire Server.exe didn't start listening" }
-          if (-not ($page -match "<title>Campfire</title>")) { throw "the server didn't hand out the web app (web folder missing?)" }
+          if (-not ($page -match "<title>Ember</title>")) { throw "the server didn't hand out the web app (web folder missing?)" }
           if (-not ($js -match "WebSocket")) { throw "the server didn't hand out app.js" }
           Write-Host "Server and website OK"
           Remove-Item -Recurse -Force "dist/Campfire/campfire.db*", "dist/Campfire/campfire_files" -ErrorAction SilentlyContinue
@@ -125,7 +125,7 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\Campfire Server"
           if (-not (Test-Path "$app\Campfire Server.exe")) { throw "Campfire Server.exe wasn't installed in $app" }
           if (-not (Test-Path "$app\unins000.exe")) { throw "no uninstaller (the server uses it to know it's installed)" }
-          $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Campfire Server.lnk"
+          $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Ember Server.lnk"
           if (-not (Test-Path $menu)) { throw "no Start menu shortcut at $menu" }
           $s = Start-Process "$app\Campfire Server.exe" -ArgumentList "--nogui","--port","55992" -PassThru
           $ok = $false
@@ -159,8 +159,8 @@ jobs:
           Get-Content "$env:TEMP\installed-selftest.txt"
           if ($s.ExitCode -ne 0) { throw "the installed Campfire failed its self-test" }
           if (-not (Select-String -Path "$env:TEMP\installed-selftest.txt" -Pattern "ok   version 1\.0\.${{ github.run_number }}" -Quiet)) { throw "the installed app has the wrong version number" }
-          $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Campfire.lnk"
-          $desk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Campfire.lnk"
+          $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Ember.lnk"
+          $desk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Ember.lnk"
           if (-not (Test-Path $menu)) { throw "no Start menu shortcut at $menu" }
           if (-not (Test-Path $desk)) { throw "no desktop shortcut at $desk" }
           $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
@@ -222,7 +222,7 @@ jobs:
           gh release delete latest --cleanup-tag --yes || true
           printf '{"version": "1.0.%s", "setup": "Campfire-Setup.exe", "server_setup": "Campfire-Server-Setup.exe", "admin_setup": "Campfire-Admin-Setup.exe", "commit": "%s"}\n' "${{ github.run_number }}" "$GITHUB_SHA" > version.json   # admin_setup: for old Campfire Admin apps
           gh release create latest dist/Campfire-Setup.exe dist/Campfire-Server-Setup.exe Campfire-Windows.zip version.json --target "$GITHUB_SHA" \
-            --title "Campfire for Windows (latest)" --latest \
+            --title "Ember for Windows (latest)" --latest \
             --notes "**Campfire-Setup.exe** - installs the chat app (Start menu, optional desktop shortcut, uninstall from Windows Settings). No admin rights or Python needed. Running a newer setup file updates Campfire.
 
           **Campfire-Server-Setup.exe** - installs the server (with its window) on the PC that hosts Campfire. Its accounts and messages live in its install folder and are kept when it updates (click **Update server** in its window). Moving from an older server? Settings > **Import from an old server**.

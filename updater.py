@@ -1,13 +1,13 @@
 """
 Update check for the installed Windows app.
 
-When Campfire starts it reads version.json from the latest GitHub release. If that's newer
+When Ember starts it reads version.json from the latest GitHub release. If that's newer
 than this copy it asks: Update now / Later / Skip this version. "Update now" downloads
-Campfire-Setup.exe, runs it silently (it closes Campfire, installs over it and opens it again).
+Campfire-Setup.exe, runs it silently (it closes Ember, installs over it and opens it again).
 
 (The old separate "Campfire Admin" app checked the same version.json and downloaded from the
 "admin-build" release, which now carries the normal installer: so updating it switches it over to
-Campfire, and the installer removes Campfire Admin.)
+Ember, and the installer removes Campfire Admin.)
 
 Only installed builds check (copies run from source are updated with git pull instead).
 """
@@ -98,7 +98,7 @@ class Updater(QObject):
         box = QMessageBox(self.window)
         box.setWindowTitle("Update available")
         box.setIcon(QMessageBox.Icon.Information)
-        box.setText(f"Campfire {latest} is available. You have {VERSION}.")
+        box.setText(f"Ember {latest} is available. You have {VERSION}.")
         now = box.addButton("Update now", QMessageBox.ButtonRole.AcceptRole)
         box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
         skip = box.addButton("Skip this version", QMessageBox.ButtonRole.DestructiveRole)
@@ -113,8 +113,8 @@ class Updater(QObject):
     def download(self, setup_name, latest, base):
         self.target = os.path.join(tempfile.gettempdir(), f"Campfire-Setup-{latest}.exe")
         self.part = open(self.target + ".part", "wb")
-        self.progress = QProgressDialog(f"Downloading Campfire {latest}...", "Cancel", 0, 100, self.window)
-        self.progress.setWindowTitle("Updating Campfire")
+        self.progress = QProgressDialog(f"Downloading Ember {latest}...", "Cancel", 0, 100, self.window)
+        self.progress.setWindowTitle("Updating Ember")
         self.progress.setMinimumDuration(0)
         self.progress.setValue(0)
         reply = self.net.get(QNetworkRequest(QUrl(f"{base}/{setup_name}")))
@@ -143,7 +143,7 @@ class Updater(QObject):
         self.install(self.target)
 
     def install(self, setup_path):
-        # /SILENT shows a small progress window; /relaunch=1 makes the setup open Campfire again
+        # /SILENT shows a small progress window; /relaunch=1 makes the setup open Ember again
         args = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/CURRENTUSER", "/relaunch=1"]
         if not QProcess.startDetached(setup_path, args):
             QMessageBox.warning(self.window, "Update", f"Couldn't start the installer. It's saved at:\n{setup_path}")

@@ -1,8 +1,8 @@
 """
-Campfire chat client (PyQt6).
+Ember chat client (PyQt6).
 
 Run:  python campfire_client.py
-Needs the Campfire server (server.py) running somewhere you can reach.
+Needs the Ember server (server.py) running somewhere you can reach.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ LOGIN_NOTE = ""              # optional extra line on the login screen
 APP_ID = "Campfire.Client"   # Windows taskbar identity
 HELLO_TIMEOUT = 10           # seconds to wait for the server to greet us
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
-LOCAL_TIMEOUT = 0.8          # how long to look for a Campfire server on this PC before using SERVER_HOST
+LOCAL_TIMEOUT = 0.8          # how long to look for an Ember server on this PC before using SERVER_HOST
 ADMIN_COMMANDS = {"kick", "ban", "unban", "ipban", "unipban", "mute", "unmute", "announce",
                   "clearhistory", "delroom", "resetpass", "bans", "voicekick", "delvoice"}
 MAX_LINE = 4 * 1024 * 1024    # GIF avatars are up to 1 MB
@@ -72,7 +72,7 @@ PTT_KEYS = {
 SPEAKING_COLOR = "#23a55a"
 MUTE_CHOICES = [("10 minutes", 10), ("1 hour", 60), ("1 day", 1440), ("Until unmuted", 0)]
 
-settings = QSettings("Campfire", "Campfire")
+settings = QSettings("Campfire", "Campfire")   # keep: where logins and settings are saved
 
 
 def asset(name: str) -> str:
@@ -119,8 +119,8 @@ class Connection(QObject):
         return sock
 
     def _try_local(self):
-        """If the Campfire server runs on this PC, use it: from inside your own network your public
-        address usually can't be reached. It has to answer like a Campfire server, quickly."""
+        """If the Ember server runs on this PC, use it: from inside your own network your public
+        address usually can't be reached. It has to answer like an Ember server, quickly."""
         sock = None
         try:
             sock = self._open("127.0.0.1", LOCAL_TIMEOUT, True)
@@ -566,20 +566,21 @@ THEMES = {
     "Midnight": {"bg": "#121214", "panel": "#0b0b0d", "view": "#18181b", "input": "#232327", "sel": "#2c2c33",
                  "hover": "#1f1f24", "border": "#000000", "text": "#e3e3e8", "muted": "#8e8e99", "flat": "#26262c",
                  "flathover": "#33333a", "disabled": "#3a3a42", "menu": "#000000"},
-    "Campfire": {"bg": "#221d1a", "panel": "#1b1715", "view": "#27211e", "input": "#332b27", "sel": "#40342d",
-                 "hover": "#2f2723", "border": "#13100e", "text": "#f3e8de", "muted": "#a8978b", "flat": "#382f2a",
-                 "flathover": "#483c35", "disabled": "#4a3f39", "menu": "#151210"},
+    "Ember": {"bg": "#16112b", "panel": "#100c22", "view": "#1b1533", "input": "#261e44", "sel": "#33285a",
+              "hover": "#221a3d", "border": "#0a0718", "text": "#ece8f8", "muted": "#9d95bd", "flat": "#2b2250",
+              "flathover": "#3a2e68", "disabled": "#3b3459", "menu": "#0c0920"},
     "Light": {"bg": "#f2f3f5", "panel": "#e3e5e8", "view": "#ffffff", "input": "#ebedef", "sel": "#d4d7dc",
               "hover": "#dcdfe3", "border": "#c7ccd1", "text": "#2e3338", "muted": "#5c5e66", "flat": "#d4d7dc",
               "flathover": "#c4c9ce", "disabled": "#c4c9ce", "menu": "#ffffff"},
 }
-THEME_ACCENTS = {"Dark": "#5865f2", "Midnight": "#5865f2", "Campfire": "#f0782f", "Light": "#5865f2"}
-DEFAULT_THEME = "Campfire"
+THEME_ACCENTS = {"Dark": "#5865f2", "Midnight": "#5865f2", "Ember": "#9b3fd1", "Light": "#5865f2"}
+DEFAULT_THEME = "Ember"
 TEXT_SIZES = {"Small": 9, "Normal": 10, "Large": 11.5, "Extra large": 13}
 
 
 def appearance() -> dict:
     theme = settings.value("look/theme", DEFAULT_THEME)
+    theme = "Ember" if theme == "Campfire" else theme             # the warm Campfire theme became Ember
     theme = theme if theme in THEMES else DEFAULT_THEME
     return {"theme": theme, "accent": settings.value("look/accent", "") or THEME_ACCENTS[theme],
             "size": settings.value("look/size", "Normal"),
@@ -1184,7 +1185,7 @@ def device_index(value):
 class LoginWindow(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Campfire")
+        self.setWindowTitle("Ember")
         self.setFixedWidth(340)
         self.conn: Connection | None = None
         self.chat: ChatWindow | None = None
@@ -1200,7 +1201,7 @@ class LoginWindow(QWidget):
             logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(logo)
 
-        title = QLabel("Welcome to Campfire")
+        title = QLabel("Welcome to Ember")
         title.setObjectName("title")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
@@ -1314,7 +1315,7 @@ class LoginWindow(QWidget):
         self.conn = None
         text = f"Couldn't connect to {SERVER_HOST}:{SERVER_PORT} - {reason}."
         if SERVER_HOST not in LOCAL_HOSTS:
-            text += "\nIs the server running? (On the server PC, Campfire Server must be open.)"
+            text += "\nIs the server running? (On the server PC, Ember Server must be open.)"
         self.set_busy(False, text)
 
     def on_disconnected(self, reason):
@@ -2249,7 +2250,7 @@ class SettingsDialog(QDialog):
         self.anim_box = QCheckBox("Play GIFs")
         self.anim_box.setChecked(settings.value("media/animate", True, type=bool))
         form.addRow(self.anim_box)
-        self.update_box = QCheckBox(f"Check for updates when Campfire starts (version {updater.VERSION})")
+        self.update_box = QCheckBox(f"Check for updates when Ember starts (version {updater.VERSION})")
         self.update_box.setChecked(settings.value("update/check", True, type=bool))
         self.update_box.setVisible(updater.can_update())
         form.addRow(self.update_box)
@@ -3011,7 +3012,7 @@ class ChatWindow(QMainWindow):
         bl.addWidget(logo)
         names = QVBoxLayout()
         names.setSpacing(0)
-        bn = QLabel("Campfire")
+        bn = QLabel("Ember")
         bn.setObjectName("brandname")
         self.brand_host = QLabel("Connecting...")       # how many are online; never the address
         self.brand_host.setObjectName("brandhost")
@@ -3390,13 +3391,13 @@ class ChatWindow(QMainWindow):
         return stage
 
     def build_menu(self):
-        m = self.menuBar().addMenu("&Campfire")
+        m = self.menuBar().addMenu("&Ember")
         for text, slot, key in (
             ("Settings...", self.open_settings, "Ctrl+,"),
             ("Add friend...", self.add_friend_prompt, None),
             ("New channel...", self.create_room, None),
             (f"Check for updates (you have {updater.VERSION})...", self.check_updates, None),
-            ("Open Campfire in a browser", lambda: QDesktopServices.openUrl(QUrl(self.website())), None),
+            ("Open Ember in a browser", lambda: QDesktopServices.openUrl(QUrl(self.website())), None),
             ("Rules and contact...", self.show_rules, None),
             ("Log out", self.logout, None),
             ("Quit", QApplication.quit, "Ctrl+Q"),
@@ -3447,11 +3448,11 @@ class ChatWindow(QMainWindow):
 
     def server_too_old(self, what):
         """The server hasn't been updated (the app's installer doesn't include the server)."""
-        who = ("Open the Campfire Server window and click <b>Update server</b> (top of the window), "
+        who = ("Open the Ember Server window and click <b>Update server</b> (top of the window), "
                "or close it and start it again if you already updated it."
-               if self.is_admin else "Ask whoever runs the server to update it (Update server in the Campfire Server window).")
+               if self.is_admin else "Ask whoever runs the server to update it (Update server in the Ember Server window).")
         QMessageBox.information(self, "Server needs updating",
-                                f"{what} need a newer Campfire Server than the one you're connected to.<br><br>{who}")
+                                f"{what} need a newer Ember Server than the one you're connected to.<br><br>{who}")
 
     def can(self, perm) -> bool:
         """Admins can do everything; others what their roles allow."""
@@ -3473,7 +3474,7 @@ class ChatWindow(QMainWindow):
 
     def update_title(self):
         where = "  \u00b7  server on this PC" if getattr(getattr(self, "conn", None), "local", False) else ""
-        self.setWindowTitle(f"Campfire - {self.me}" + ("  (admin)" if self.is_admin else "") + where)
+        self.setWindowTitle(f"Ember - {self.me}" + ("  (admin)" if self.is_admin else "") + where)
 
     def build_admin_menu(self):
         m = self.menuBar().addMenu("&Admin")
@@ -3665,7 +3666,7 @@ class ChatWindow(QMainWindow):
         self.admin_controls()
         if self.is_admin and not self.server_has("profile"):
             QTimer.singleShot(3200, lambda: self.statusBar().showMessage(
-                "The server is older than this app - open the Campfire Server window and click Update server", 60000))
+                "The server is older than this app - open the Ember Server window and click Update server", 60000))
         self.admin_controls()
         self.icons.clear()
         self.profiles.clear()
@@ -3916,7 +3917,7 @@ class ChatWindow(QMainWindow):
             m = re.match(r"Unknown command '(\w+)'", msg.get("msg", ""))
             if m:                                    # an older server: say so plainly
                 self.notice(f"The server is out of date and doesn't know '{m.group(1)}' yet - "
-                            "it needs updating (Update server in the Campfire Server window)", error=True)
+                            "it needs updating (Update server in the Ember Server window)", error=True)
             else:
                 self.notice(msg["msg"], error=True)
 
@@ -4330,7 +4331,7 @@ class ChatWindow(QMainWindow):
     def join_voice(self, name):
         missing = voice.missing_packages()
         if missing:
-            QMessageBox.information(self, "Voice", f"Voice chat needs a few extra packages. Close Campfire, run:\n\n"
+            QMessageBox.information(self, "Voice", f"Voice chat needs a few extra packages. Close Ember, run:\n\n"
                                                    f"    {missing}\n\nthen start it again.")
             return
         if name == self.my_voice:
@@ -4702,7 +4703,7 @@ class ChatWindow(QMainWindow):
             self.popouts[key].raise_()
             return
         tile = self.tiles.get(key)
-        w = VideoWindow(key, f"Campfire - {tile.label() if tile else key[0]}")
+        w = VideoWindow(key, f"Ember - {tile.label() if tile else key[0]}")
         w.closed.connect(lambda k: self.popouts.pop(k, None))
         if tile and tile.image is not None:
             w.set_image(tile.image)
@@ -5044,7 +5045,7 @@ class ChatWindow(QMainWindow):
         if self.net is None:
             self.net = QNetworkAccessManager(self)
         req = QNetworkRequest(QUrl(url))
-        req.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader, "Mozilla/5.0 (Campfire chat)")
+        req.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader, "Mozilla/5.0 (Ember chat)")
         reply = self.net.get(req)
         reply.downloadProgress.connect(
             lambda got, total: reply.abort() if max(got, total) > transfers.PREVIEW_MAX else None)
@@ -6432,7 +6433,8 @@ def main():
         sys.exit(selftest(sys.argv[sys.argv.index("--selftest") + 1]))
     set_windows_app_id(APP_ID)
     app = QApplication(sys.argv)
-    app.setApplicationName("Campfire")
+    app.setApplicationName("Campfire")                 # keep: names the folders the app saves to
+    app.setApplicationDisplayName("Ember")
     font = app.font()                         # colour emoji fonts as fallbacks on every system
     font.setFamilies([font.family(), "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji"])
     app.setFont(font)

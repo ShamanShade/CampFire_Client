@@ -432,7 +432,7 @@ async def main():
 
         # https, wss and the desktop app, all on the same port
         head, body = await loop.run_in_executor(None, https_get, pnum, "/")
-        assert head.startswith("HTTP/1.1 200") and b"<title>Campfire</title>" in body, head
+        assert head.startswith("HTTP/1.1 200") and b"<title>Ember</title>" in body, head
         assert "Access-Control-Allow-Origin: *" in head
         head, _ = await loop.run_in_executor(None, https_get, pnum, "/emoji.json")
         assert head.startswith("HTTP/1.1 200")

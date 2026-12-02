@@ -1,5 +1,5 @@
 """
-https for Campfire Server: a free DuckDNS name + a free Let's Encrypt certificate.
+https for Ember Server: a free DuckDNS name + a free Let's Encrypt certificate.
 
 Why: the website on GitHub Pages is https, and an https page may only talk to an https server
 (and browsers only allow the microphone on https). So the server gets a real certificate for a

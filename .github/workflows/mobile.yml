@@ -1,4 +1,4 @@
-# Builds Campfire for Android and iPhone (mobile/, Capacitor) from the website in web/.
+# Builds Ember for Android and iPhone (mobile/, Capacitor) from the website in web/.
 #
 # Always: an Android APK anyone can install (the "mobile" pre-release on GitHub), and a check that
 # the iPhone app compiles.
@@ -87,10 +87,10 @@ jobs:
           }
           mkdir -p ../../out
           if [ "$SIGNED" = "1" ]; then
-            cp app/build/outputs/apk/release/app-release.apk ../../out/Campfire.apk
-            cp app/build/outputs/bundle/release/app-release.aab ../../out/Campfire.aab
+            cp app/build/outputs/apk/release/app-release.apk ../../out/Ember.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../../out/Ember.aab
           else
-            cp app/build/outputs/apk/debug/app-debug.apk ../../out/Campfire.apk
+            cp app/build/outputs/apk/debug/app-debug.apk ../../out/Ember.apk
           fi
           ls -la ../../out
 
@@ -105,12 +105,12 @@ jobs:
         run: |
           gh release delete mobile --cleanup-tag --yes || true
           kind=$([ "$SIGNED" = "1" ] && echo "signed" || echo "test (debug-signed)")
-          files="out/Campfire.apk"; [ -f out/Campfire.aab ] && files="$files out/Campfire.aab"
+          files="out/Ember.apk"; [ -f out/Ember.aab ] && files="$files out/Ember.aab"
           gh release create mobile $files --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Campfire for Android (test build)" \
-            --notes "Campfire for Android, version $CAMPFIRE_VERSION_NAME ($kind), built from commit ${GITHUB_SHA::7}.
+            --title "Ember for Android (test build)" \
+            --notes "Ember for Android, version $CAMPFIRE_VERSION_NAME ($kind), built from commit ${GITHUB_SHA::7}.
 
-          To install it on an Android phone: open this page on the phone, tap Campfire.apk, and allow installing apps from your browser when Android asks. The Google Play version comes later."
+          To install it on an Android phone: open this page on the phone, tap Ember.apk, and allow installing apps from your browser when Android asks. The Google Play version comes later."
 
       - name: Upload to Google Play (internal testing, draft)
         if: env.SIGNED == '1' && env.HAS_PLAY == 'true'
@@ -118,7 +118,7 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: io.github.shamanshade.campfire
-          releaseFiles: out/Campfire.aab
+          releaseFiles: out/Ember.aab
           track: internal
           status: draft
 

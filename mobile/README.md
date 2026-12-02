@@ -1,4 +1,4 @@
-# Campfire phone apps
+# Ember phone apps
 
 The website (`../web`) packaged as Android and iPhone apps with [Capacitor](https://capacitorjs.com).
 GitHub builds them on every push that touches `web/` or `mobile/` (`.github/workflows/mobile.yml`).

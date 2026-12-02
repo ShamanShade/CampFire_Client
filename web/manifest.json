@@ -1,9 +1,9 @@
 {
-  "name": "Campfire",
-  "short_name": "Campfire",
+  "name": "Ember",
+  "short_name": "Ember",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#2b2d31",
-  "theme_color": "#2b2d31",
+  "background_color": "#16112b",
+  "theme_color": "#16112b",
   "icons": [{"src": "icon.png", "sizes": "any", "type": "image/png"}]
 }

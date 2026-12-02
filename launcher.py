@@ -1,7 +1,7 @@
 """
 Shared start-up for the double-click launchers (Campfire.pyw and Campfire Server.pyw).
 
-- Runs from the Campfire folder, whatever folder Windows starts it in.
+- Runs from the Ember folder, whatever folder Windows starts it in.
 - On the first run, installs any missing packages (with a small "Setting up" window).
 - If something goes wrong, shows a message box and writes campfire_error.log, instead of
   silently doing nothing (a .pyw has no console to print to).
@@ -24,7 +24,7 @@ NEEDS = {
     "client": {"PyQt6": "PyQt6", "numpy": "numpy", "av": "av", "sounddevice": "sounddevice", "PIL": "Pillow"},
     "server": {"PyQt6": "PyQt6", "cryptography": "cryptography"},
 }
-TITLES = {"client": "Campfire", "server": "Campfire Server"}
+TITLES = {"client": "Ember", "server": "Ember Server"}
 
 
 def message(title, text, error=False):
@@ -68,7 +68,7 @@ def install(app, packages):
     except ImportError:
         tkinter = None
     if tkinter is None:
-        message(title, "Campfire needs to install a few things the first time it runs:\n\n"
+        message(title, "Ember needs to install a few things the first time it runs:\n\n"
                        + ", ".join(packages) + "\n\nThis can take a few minutes. Click OK to start.")
         return pip_install(packages, log) or fail_install(app, log)
 
@@ -94,7 +94,7 @@ def install(app, packages):
 def fail_install(app, log):
     tail = "\n".join("".join(log).strip().splitlines()[-8:])
     write_log("Package install failed:\n" + "".join(log))
-    message(TITLES[app], "Couldn't install what Campfire needs.\n\nCheck your internet connection and try "
+    message(TITLES[app], "Couldn't install what Ember needs.\n\nCheck your internet connection and try "
                          "again. Details were saved to campfire_error.log.\n\n" + tail, error=True)
     return False
 
@@ -112,7 +112,7 @@ def run(app):
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     if sys.version_info < (3, 9):
-        message(TITLES[app], "Campfire needs Python 3.9 or newer. Get it from python.org.", error=True)
+        message(TITLES[app], "Ember needs Python 3.9 or newer. Get it from python.org.", error=True)
         return
     need = missing(app)
     if need:
@@ -132,6 +132,6 @@ def run(app):
     except Exception:
         details = traceback.format_exc()
         write_log(details)
-        message(TITLES[app], "Campfire hit a problem and had to close.\n\nThe details were saved to "
-                             "campfire_error.log in the Campfire folder - send that file to whoever "
-                             "looks after Campfire.\n\n" + details.strip().splitlines()[-1], error=True)
+        message(TITLES[app], "Ember hit a problem and had to close.\n\nThe details were saved to "
+                             "campfire_error.log in the app's folder - send that file to whoever "
+                             "looks after Ember.\n\n" + details.strip().splitlines()[-1], error=True)

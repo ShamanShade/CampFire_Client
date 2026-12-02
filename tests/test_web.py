@@ -134,7 +134,7 @@ def http(port, path, data=None, headers=None, method=None):
 def protocol(port):
     # the web page and its files
     st, h, body = http(port, "/")
-    assert st == 200 and b"<title>Campfire</title>" in body and "Content-Security-Policy" in h
+    assert st == 200 and b"<title>Ember</title>" in body and "Content-Security-Policy" in h
     for path, kind in (("/app.js", "javascript"), ("/app.css", "css"), ("/icon.png", "image/png"),
                        ("/avatar.png", "image/png"), ("/manifest.json", "json")):
         st, h, body = http(port, path)
@@ -246,7 +246,7 @@ def browser(port, shots):
     with sync_playwright() as p:
         flags = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
                  "--autoplay-policy=no-user-gesture-required",        # a pretend microphone (beeps) and camera
-                 "--auto-select-tab-capture-source-by-title=Campfire", "--enable-usermedia-screen-capturing"]
+                 "--auto-select-tab-capture-source-by-title=Ember", "--enable-usermedia-screen-capturing"]
         b = (p.chromium.launch(executable_path=chrome, args=flags) if chrome else p.chromium.launch(args=flags))
         page = b.new_page(viewport={"width": 1280, "height": 760})
         errors = []
@@ -310,18 +310,18 @@ def browser(port, shots):
         # settings: status and theme
         page.click("#me button[title=Settings]")
         page.fill(".modal input[placeholder^='e.g.']", "on the website")
-        page.select_option(".modal select:has(option[value=Campfire])", "Campfire")
+        page.select_option(".modal select:has(option[value=Ember])", "Ember")
         page.click(".modal button >> text=Save")
         u = bob.wait("user_update", name="alice")
         assert u["status"] == "on the website"
-        assert page.evaluate("document.documentElement.dataset.theme") == "Campfire"
+        assert page.evaluate("document.documentElement.dataset.theme") == "Ember"
         page.click("#side .item >> text=general")
         page.wait_for_timeout(300)
         if shots:
             page.screenshot(path=os.path.join(shots, "web_desktop.png"))
         # profile style: banner picture, card colours, decoration, effect
         page.click("#me button[title=Settings]")
-        page.click(".decopick button[title='Campfire flames']")
+        page.click(".decopick button[title='Flames']")
         page.select_option(".modal select:has(option[value=embers])", "embers")
         page.evaluate("""() => {      // name colour, banner colour, card colour 1, card colour 2, accent
             const t = [...document.querySelectorAll('.modal input[type=color]')];

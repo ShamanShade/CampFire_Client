@@ -16,7 +16,7 @@ public class CallPlugin extends Plugin {
     public void start(PluginCall call) {
         Intent intent = new Intent(getContext(), CallService.class);
         intent.putExtra("title", call.getString("title", "In a call"));
-        intent.putExtra("text", call.getString("text", "Campfire is using your microphone"));
+        intent.putExtra("text", call.getString("text", "Ember is using your microphone"));
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 getContext().startForegroundService(intent);

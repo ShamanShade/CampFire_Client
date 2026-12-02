@@ -6,7 +6,9 @@
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
-#define MyAppName "Campfire"
+#define MyAppName "Ember"
+; the folder keeps its old name so updates land on top of existing installs
+#define MyDirName "Campfire"
 #define MyAppExe "Campfire.exe"
 #define MyAppId "{{8F3C1E52-6B1A-4D7E-9C55-2B7D4E9A1F30}"
 #define MyOutput "Campfire-Setup"
@@ -26,7 +28,7 @@ AppSupportURL=https://github.com/ShamanShade/CampFire_Client
 ; no admin needed: installs for the current user in %LocalAppData%\Programs\Campfire
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-DefaultDirName={autopf}\{#MyAppName}
+DefaultDirName={autopf}\{#MyDirName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
@@ -56,6 +58,9 @@ Source: "..\dist\Campfire\_internal\*"; DestDir: "{app}\_internal"; Flags: ignor
 [InstallDelete]
 ; clear out libraries from an older version before copying the new ones
 Type: filesandordirs; Name: "{app}\_internal"
+; the shortcuts were called "Campfire" before the app became Ember
+Type: files; Name: "{autoprograms}\Campfire.lnk"
+Type: files; Name: "{autodesktop}\Campfire.lnk"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; AppUserModelID: "{#MyModelId}"

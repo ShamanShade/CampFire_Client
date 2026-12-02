@@ -1,4 +1,4 @@
-# Campfire
+# Ember
 
 A small Discord-style chat app: a Python server and a PyQt6 desktop client.
 
@@ -38,15 +38,15 @@ To put one on your desktop: right-click it > **Show more options** > **Send to**
 downloads:
 
 - **Campfire-Setup.exe**: the normal installer for the chat app. Double-click it, click through,
-  and Campfire is in the Start menu (and on the desktop if you tick the box). No admin rights
+  and Ember is in the Start menu (and on the desktop if you tick the box). No admin rights
   needed; it installs just for you in `%LocalAppData%\Programs\Campfire`. To update, run a newer
-  Campfire-Setup.exe; to remove it, use Windows Settings > Apps > Installed apps > Campfire >
+  Campfire-Setup.exe; to remove it, use Windows Settings > Apps > Installed apps > Ember >
   Uninstall. Your login and settings are kept.
-  **Updates:** when a new version is out, Campfire asks when it starts (**Update now** / **Later** /
-  **Skip this version**). Update now downloads the new setup, installs it and reopens Campfire.
-  You can also use Campfire > *Check for updates*, or turn the check off in Settings.
+  **Updates:** when a new version is out, Ember asks when it starts (**Update now** / **Later** /
+  **Skip this version**). Update now downloads the new setup, installs it and reopens Ember.
+  You can also use Ember > *Check for updates*, or turn the check off in Settings.
 - **Campfire-Server-Setup.exe**: installs the server (with its window) on the PC that hosts
-  Campfire: Start menu shortcut, no Python, no admin rights (`%LocalAppData%\Programs\Campfire Server`).
+  Ember: Start menu shortcut, no Python, no admin rights (`%LocalAppData%\Programs\Campfire Server`).
   Accounts, messages and uploads live in that folder and are kept when it updates or is
   uninstalled. It updates itself: **Update server** in its window. Moving over from the .pyw or the
   zip? Close the old server, then in the new one use **Settings > Import from an old server** and
@@ -58,7 +58,7 @@ GitHub rebuilds the zip automatically every time the code changes, and checks ea
 "Windows protected your PC" the first time because the app isn't signed: click **More info > Run
 anyway**.
 
-## Campfire in a web browser
+## Ember in a web browser
 
 The website is on GitHub: **https://shamanshade.github.io/CampFire_Client/**. No install, works on
 phones, Chromebooks and school or work PCs, and it has **voice chat**.
@@ -87,7 +87,7 @@ and the certificate renews itself. The server window then shows the link to shar
 server, so after the first time the plain address works. To skip the `?server=` part for good, put
 the name in `WEB_SERVER` in `campfire_config.py`.
 
-- Same server, same accounts: log in with your Campfire username and password (a new name makes a
+- Same server, same accounts: log in with your Ember username and password (a new name makes a
   new account, like in the app). Tick *Keep me logged in* to stay logged in.
 - Channels, DMs, group DMs, friends, profiles (with GIF avatars), emoji, GIPHY GIFs, file uploads
   up to 5 GB (button, drag and drop, or paste), pictures and videos in chat, deleting messages,
@@ -137,14 +137,14 @@ router to the machine running the server and allow it through the firewall.
 
 ### Updating the server
 
-The Campfire app updates itself, but the server is separate. When there's a server update, a bar
+The Ember app updates itself, but the server is separate. When there's a server update, a bar
 at the top of the server window says so: click **Update server**. Everyone online is disconnected
 for a few seconds and reconnects by themselves; accounts, messages and files are kept.
 
 - Installed with Campfire-Server-Setup.exe: it downloads the newest server setup, which closes the
   server, installs over it and starts it again.
 - From the zip (Campfire Server.exe): it downloads the newest Campfire-Windows.zip, swaps the
-  program files and starts again. Close Campfire (the chat app) first if you run it from the
+  program files and starts again. Close Ember (the chat app) first if you run it from the
   same folder. Details go to `campfire_update.log`.
 - Running from a git clone: it runs `git pull` and restarts. If you pull by hand while the
   server is running, the bar offers **Restart now**.
@@ -154,7 +154,7 @@ If the app says the server needs updating (or shows "Unknown command"), this is 
 
 ## Phone apps (Android and iPhone)
 
-The website packaged as real apps (`mobile/`), built by GitHub on every push. A test **Campfire.apk**
+The website packaged as real apps (`mobile/`), built by GitHub on every push. A test **Ember.apk**
 for Android is on the [mobile pre-release](https://github.com/ShamanShade/CampFire_Client/releases/tag/mobile).
 Getting onto Google Play and the App Store: see **[MOBILE.md](MOBILE.md)**.
 
@@ -170,7 +170,7 @@ So it's up when your PC is off. Any small Linux server works; these steps are fo
 1. **Rent it.** On vultr.com: *Deploy* > *Cloud Compute (shared CPU)* > **Ubuntu 24.04 LTS**, the
    smallest plan, a location near you and your friends. When it's ready, its page shows the
    server's IP address and root password.
-2. **Stop the server on your PC** (close Campfire Server), so the two don't fight over your
+2. **Stop the server on your PC** (close Ember Server), so the two don't fight over your
    DuckDNS name.
 3. **Upload your data** so everyone keeps their accounts and messages. In PowerShell on your PC
    (the server program's folder is usually `%LOCALAPPDATA%\Programs\Campfire Server`):
@@ -188,7 +188,7 @@ So it's up when your PC is off. Any small Linux server works; these steps are fo
    curl -fsSL https://raw.githubusercontent.com/ShamanShade/CampFire_Client/main/tools/install_server.sh | bash -s -- --duckdns campfire-gh0st
    ```
 
-   It installs Python, puts Campfire in `/opt/campfire`, moves your data into `/var/lib/campfire`,
+   It installs Python, puts Ember in `/opt/campfire`, moves your data into `/var/lib/campfire`,
    opens port 55555 and runs it as a service that starts with the server and restarts if it
    crashes. Within a few minutes your DuckDNS name points at the new server, so the app and
    the website connect there with no changes. If you didn't upload a campfire.db, add
@@ -266,26 +266,26 @@ server from the app.
 
 ### On the PC that runs the server
 
-Use the normal Campfire there too. When it starts it first looks for a Campfire server on the
+Use the normal Ember there too. When it starts it first looks for an Ember server on the
 same PC (for under a second) and uses it if one answers; otherwise it connects to
 `SERVER_HOST`. The window title then says *server on this PC*. This matters because connecting
 to your own public IP from inside your house usually fails (most routers don't loop that traffic
-back in). Only a program that answers like a Campfire server is used, and it's checked again
-every time Campfire reconnects.
+back in). Only a program that answers like an Ember server is used, and it's checked again
+every time Ember reconnects.
 
 (There used to be a separate "Campfire Admin" app for this. It's no longer needed: installing
-Campfire removes it, and old Campfire Admin apps update themselves into Campfire.)
+Ember removes it, and old Campfire Admin apps update themselves into Ember.)
 
 ### Friends can't connect?
 
 Open the server window's **Internet** tab and press **Test now** (with the server running). An
-outside service tries to connect to you, exactly like a friend's Campfire does, and it tells you:
+outside service tries to connect to you, exactly like a friend's Ember does, and it tells you:
 
 - whether port 55555 can be reached from the internet,
-- your real internet address, and whether it's still the one Campfire connects to
+- your real internet address, and whether it's still the one Ember connects to
   (`SERVER_HOST` in `campfire_config.py`; home addresses change now and then; if yours has,
   change it there and push, and everyone gets the update),
-- whether Windows Firewall is blocking Campfire Server.
+- whether Windows Firewall is blocking Ember Server.
 
 Fixes, one click each: **Open the port on my router** (asks the router to forward the port, if it
 supports UPnP) and **Allow through Windows Firewall** (asks for admin). If the router won't do it
@@ -294,7 +294,7 @@ automatically, the tab shows how to forward the port by hand. Then press **Test 
 ### Can't log in?
 
 - **"Server is not running at that address" / "timed out"**: start `python server.py` and
-  leave its window open (on the server PC, Campfire finds it by itself). For friends, port
+  leave its window open (on the server PC, Ember finds it by itself). For friends, port
   55555 must be forwarded on your router and allowed through Windows Firewall.
 - **"The server isn't answering"**: the old server is still running. Close it and start the
   new `server.py`.
@@ -356,7 +356,7 @@ who's in each channel, and the name of whoever is talking turns green.
 - **Settings > Voice**: pick your microphone and speakers, and choose *Voice activity*
   (drag the sensitivity slider so your voice passes it and background noise doesn't) or
   *Push to talk* (hold the chosen key, default `` ` ``, or the "Hold to talk" button).
-  The push-to-talk key only works while the Campfire window is focused.
+  The push-to-talk key only works while the Ember window is focused.
 - Right-click someone in voice to change their volume (0-200%).
 - Use headphones: there's no echo cancellation, so speakers feed back into your mic.
 - Admins: `+` creates a voice channel. Up to 25 people per channel.
@@ -395,9 +395,9 @@ what limits how many people can watch at once.
 
 ## Customizing
 
-**Campfire > Settings** (it scrolls):
+**Ember > Settings** (it scrolls):
 
-- **Appearance** (just for you): theme (Dark, Midnight, Campfire, Light), accent colour,
+- **Appearance** (just for you): theme (Dark, Midnight, Ember, Light), accent colour,
   text size, and a short fade when switching chats (turn it off if you don't like it).
 - **Profile** (everyone sees it): your avatar, name colour, a status line under your name
   (e.g. "playing Minecraft", up to 80 characters) and **About me** (up to 190 characters).
@@ -437,7 +437,7 @@ and pick its .exe. Turn it off there too. Only the game's name is shared.
   and on profile cards (turn GIF animation off in Settings if you prefer still pictures).
 - Each picture is downloaded once and cached, so logging in stays fast.
 
-DMs you've talked in come back every time you open Campfire. Right-click a DM > Close to hide
+DMs you've talked in come back every time you open Ember. Right-click a DM > Close to hide
 it; it comes back by itself when that person messages you again.
 
 Only admins (and roles allowed to) can create channels: the `+` next to **Channels** and **Voice
@@ -516,7 +516,7 @@ open: a channel, a DM or a group DM. Anything typed in the message box is sent a
   keep them somewhere else (a bigger drive, say), open the server window's **Files** tab and
   click **Change...** next to *Storage folder*. It offers to move the existing files there
   (with a progress bar), restarts the server on the new folder (people reconnect by
-  themselves), and remembers the choice. In console mode use `--files "D:\Campfire Files"`.
+  themselves), and remembers the choice. In console mode use `--files "D:\Ember Files"`.
 - The **Files** tab also lists every file with size, sender and where it was sent, shows the
   free space on the storage drive, and can delete files. Admins can also delete a file; clearing or deleting a
   channel deletes its files too. Unfinished uploads are kept for 2 days so they can resume.
@@ -584,7 +584,7 @@ For the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and
 Each GitHub build is numbered (version 1.0.<build>): it writes `_version.py` before PyInstaller
 and publishes `version.json` with the release, which is what installed copies check for updates.
 The old `admin-build` pre-release now holds the same installer, so old Campfire Admin apps update
-into Campfire; the installer removes Campfire Admin.
+into Ember; the installer removes Campfire Admin.
 
 `.github/workflows/build-windows.yml` does all of this on GitHub's Windows machines for every push
 to `main` (or by hand: Actions tab > Build Windows app > Run workflow). It checks each build:

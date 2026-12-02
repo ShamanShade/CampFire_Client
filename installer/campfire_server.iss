@@ -10,7 +10,9 @@
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
-#define MyAppName "Campfire Server"
+#define MyAppName "Ember Server"
+; the folder keeps its old name so updates land on top of existing installs
+#define MyDirName "Campfire Server"
 #define MyAppExe "Campfire Server.exe"
 #define MyAppId "{{C61D4A27-9E0B-4F3A-8B7C-5D2E1A6F9B44}"
 #define MyModelId "Campfire.Server"
@@ -26,7 +28,7 @@ AppPublisherURL=https://github.com/ShamanShade/CampFire_Client
 AppSupportURL=https://github.com/ShamanShade/CampFire_Client
 ; per-user only: the server writes its data next to itself, so it must be somewhere it can write
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\{#MyAppName}
+DefaultDirName={autopf}\{#MyDirName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
@@ -56,6 +58,9 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 [InstallDelete]
 ; clear out libraries from an older version before copying the new ones (data files aren't in here)
 Type: filesandordirs; Name: "{app}\_internal"
+; the shortcuts were called "Campfire Server" before the app became Ember Server
+Type: files; Name: "{autoprograms}\Campfire Server.lnk"
+Type: files; Name: "{autodesktop}\Campfire Server.lnk"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; AppUserModelID: "{#MyModelId}"

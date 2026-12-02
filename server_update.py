@@ -1,5 +1,5 @@
 """
-Keeps Campfire Server up to date (the chat app's installer doesn't include the server).
+Keeps Ember Server up to date (the chat app's installer doesn't include the server).
 
 Two ways a server can be running:
 - "frozen": Campfire Server.exe from Campfire-Windows.zip. Updating downloads the newest zip,
@@ -160,7 +160,7 @@ def download(base=RELEASE_BASE, progress=None) -> str:
     for root, _dirs, files in os.walk(new):
         if "Campfire Server.exe" in files or (not FROZEN and "server.py" in files):
             return root
-    raise ValueError("the download doesn't contain Campfire Server")
+    raise ValueError("the download doesn't contain Ember Server")
 
 
 def finisher_command(new_dir, relaunch_args) -> list[str]:
@@ -229,7 +229,7 @@ def copy_over(src, dst, log):
     except OSError as e:
         for d, old in reversed(moved):
             os.rename(old, d)
-        raise RuntimeError(f"{os.path.basename(e.filename or '')} is in use - is Campfire (the chat app) "
+        raise RuntimeError(f"{os.path.basename(e.filename or '')} is in use - is Ember (the chat app) "
                            "running from the server's folder? Close it and try again.") from e
     try:
         for name in names:

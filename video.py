@@ -1,5 +1,5 @@
 """
-Camera and screen sharing for Campfire.
+Camera and screen sharing for Ember.
 
 Frames are captured with Qt (camera via Qt Multimedia, screen via QScreen.grabWindow),
 scaled down, compressed with VP8 and sent through the chat connection as base64. Encoding

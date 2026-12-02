@@ -1,5 +1,5 @@
 """
-Emoji for Campfire: the picker's categories, :shortcode: names, and helpers.
+Emoji for Ember: the picker's categories, :shortcode: names, and helpers.
 
 Search and most shortcodes use the official Unicode names (Python's unicodedata), so
 :grinning_face: or :pizza: work without a big table. ALIASES adds the common short ones.

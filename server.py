@@ -1,5 +1,5 @@
 """
-Campfire chat server.
+Ember chat server.
 
 Protocol: one JSON object per line (UTF-8, newline terminated) in both
 directions. Every object has a "t" field naming its type. See README.md.
@@ -51,7 +51,7 @@ ADMIN_PERM = {"kick": "kick", "voicekick": "kick", "ban": "ban", "unban": "ban",
               "delvoice": "channels", "approve": "approve", "deny": "approve", "invite_create": "approve",
               "invite_list": "approve", "invite_revoke": "approve", "pending": "approve",
               "reports": "messages", "report_close": "messages"}
-DEFAULT_RULES = """Campfire rules - zero tolerance
+DEFAULT_RULES = """Ember rules - zero tolerance
 
 1. No harassment, bullying, threats or hate towards anyone.
 2. No sexual content, nudity or anything involving minors.
@@ -3018,8 +3018,9 @@ class Server:
 
     async def shutdown(self, restarting=False):
         """Disconnect everyone. When restarting, clients aren't told to stop, so they reconnect."""
-        if getattr(self, "background", None):
-            self.background.cancel()
+        for task in (getattr(self, "background", None), getattr(self, "housekeeping", None)):
+            if task:
+                task.cancel()
         for sess in list(self.online.values()):
             if not restarting:
                 sess.send({"t": "kicked", "reason": "The server is shutting down"})
@@ -3030,7 +3031,7 @@ class Server:
 
 
 def parse_args(argv=None):
-    ap = argparse.ArgumentParser(description="Campfire chat server")
+    ap = argparse.ArgumentParser(description="Ember chat server")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=55555)
     ap.add_argument("--db", default=DEFAULT_DB, help="database file (default: campfire.db next to server.py)")
@@ -3089,7 +3090,7 @@ async def start(args, port=None):
     srv = webserver.Listener(server, args.host, port, MAX_LINE, SNIFF).start()
     server.background = asyncio.get_running_loop().create_task(server.https_loop())
     server.housekeeping = asyncio.get_running_loop().create_task(server.prune_loop())
-    log.info("Campfire server listening on %s:%d (app, website and https on the same port)", args.host or "*", port)
+    log.info("Ember server listening on %s:%d (app, website and https on the same port)", args.host or "*", port)
     return server, srv
 
 

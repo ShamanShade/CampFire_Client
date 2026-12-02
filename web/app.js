@@ -1,4 +1,4 @@
-/* Campfire in the browser. Talks to the server over a WebSocket with the same JSON messages as
+/* Ember in the browser. Talks to the server over a WebSocket with the same JSON messages as
    the desktop app (see server.py). No libraries, no build step. */
 "use strict";
 
@@ -7,7 +7,7 @@ const ADMIN_BADGE = "★";
 const GROUP_MAX = 50, MAX_AVATAR = 1024 * 1024, MAX_BIO = 190, MAX_FILE = 5 * 1024 ** 3;
 const URL_RE = /(https?:\/\/[^\s<]+)/g;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp)$/i, VIDEO_EXT = /\.(mp4|webm|mov|m4v)$/i, AUDIO_EXT = /\.(mp3|wav|ogg|m4a|flac)$/i;
-const THEMES = ["Dark", "Midnight", "Campfire", "Light"];
+const THEMES = ["Dark", "Midnight", "Ember", "Light"];
 const LIGHT = { Light: true };
 
 // Which server: config.js says (the GitHub website points at your DuckDNS name; the page the
@@ -149,11 +149,15 @@ function fileUrl(f, download) {
 }
 
 // ------------------------------------------------------------------ look (theme, size)
-function look() { return Object.assign({ theme: "Campfire", accent: "", size: "Normal", animations: true, notify: true }, store.get("look", {})); }
+function look() {
+  const l = Object.assign({ theme: "Ember", accent: "", size: "Normal", animations: true, notify: true }, store.get("look", {}));
+  if (l.theme === "Campfire") l.theme = "Ember";           // the warm Campfire theme became Ember
+  return l;
+}
 function applyLook() {
   const l = look();
   document.documentElement.dataset.theme = l.theme;
-  document.documentElement.style.setProperty("--accent", l.accent || (l.theme === "Campfire" ? "#f0782f" : "#5865f2"));
+  document.documentElement.style.setProperty("--accent", l.accent || (l.theme === "Ember" ? "#9b3fd1" : "#5865f2"));
   document.body.classList.remove("size-Small", "size-Large", "size-Extra");
   if (l.size !== "Normal") document.body.classList.add("size-" + l.size);
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
@@ -248,7 +252,7 @@ H.login_ok = (m) => {
     for (const kind of Object.keys(VID.out)) { send({ t: "video_start", kind }); VID.out[kind].wantKey = true; }
     for (const w of VID.watching.values()) { newDecoder(w); send({ t: "video_watch", user: w.user, kind: w.kind }); }
   }
-  if (m.registered) toast(`Welcome to Campfire, ${S.me}! Your account is ready.`);
+  if (m.registered) toast(`Welcome to Ember, ${S.me}! Your account is ready.`);
   if (S.pending.length) toast(`${S.pending.length} new account${S.pending.length > 1 ? "s are" : " is"} waiting for approval - ⚙ > Sign-ups`);
   if (S.reportCount && can("messages")) toast(`${S.reportCount} report${S.reportCount > 1 ? "s" : ""} waiting - ⚙ > Reports`);
 };
@@ -453,7 +457,7 @@ function setChatMuted(key, on) {
 }
 function updateTitle() {
   const n = Object.values(S.unread).reduce((a, b) => a + b, 0);
-  document.title = (n ? `(${n}) ` : "") + (S.current ? convName(S.current) + " - " : "") + "Campfire";
+  document.title = (n ? `(${n}) ` : "") + (S.current ? convName(S.current) + " - " : "") + "Ember";
 }
 function notify(title, body, key) {
   if (NATIVE) { nativeNotify(title, body, key); return; }
@@ -486,7 +490,7 @@ function renderSide() {
   const top = side.scrollTop;
   side.replaceChildren();
   side.append(el("div", { id: "brand" }, el("img", { src: "icon.png" }),
-    el("div", {}, el("div", { class: "bn", text: "Campfire" }),
+    el("div", {}, el("div", { class: "bn", text: "Ember" }),
       el("div", { class: "bh", text: S.connected ? `● ${Object.keys(S.users).length} online` : "Connecting..." }))));
   side.append(sectionHead("Channels", can("channels") ? el("button", { class: "icon", title: "Create a channel", text: "+", onclick: createRoom }) : null));
   for (const r of S.rooms) {
@@ -1405,7 +1409,7 @@ function settingsDialog() {
     el("h3", { text: "Profile (everyone sees this)" }),
     el("div", { class: "row" }, preview, el("button", { class: "flat", text: "Choose image or GIF...", onclick: () => fileIn.click() }),
       el("button", { class: "flat", text: "Remove", onclick: () => { avatarData = ""; preview.src = "avatar.png"; } }), fileIn),
-    el("div", { class: "muted", style: { fontSize: ".82em" }, text: "PNG, JPG or an animated GIF up to 1 MB. Bigger GIFs: the Campfire app shrinks them for you." }),
+    el("div", { class: "muted", style: { fontSize: ".82em" }, text: "PNG, JPG or an animated GIF up to 1 MB. Bigger GIFs: the Ember app shrinks them for you." }),
     el("div", { class: "row" }, "Name colour", swatch, colorIn, el("button", { class: "flat", text: "Default", onclick: () => { color = ""; swatch.style.background = nameColor(S.me); } })),
     el("label", {}, "Status"), status,
     el("label", {}, "About me ", count), bio,
@@ -1481,7 +1485,7 @@ async function encodeBanner(file) {
   const buf = new Uint8Array(await file.arrayBuffer());
   const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
   if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) {
-    if (buf.length > 1400 * 1024) throw new Error(`That GIF is ${human(buf.length)} - banners can be 1.4 MB at most (the Campfire app can shrink it).`);
+    if (buf.length > 1400 * 1024) throw new Error(`That GIF is ${human(buf.length)} - banners can be 1.4 MB at most (the Ember app can shrink it).`);
     return b64(buf);
   }
   const img = await createImageBitmap(file);
@@ -1496,7 +1500,7 @@ async function encodeAvatar(file) {
   const isGif = buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46;
   const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
   if (isGif) {
-    if (buf.length > MAX_AVATAR) throw new Error(`That GIF is ${human(buf.length)} - avatars can be 1 MB at most (the Campfire app can shrink it).`);
+    if (buf.length > MAX_AVATAR) throw new Error(`That GIF is ${human(buf.length)} - avatars can be 1 MB at most (the Ember app can shrink it).`);
     return b64(buf);
   }
   const img = await createImageBitmap(file);
@@ -1511,7 +1515,7 @@ async function encodeAvatar(file) {
 function showLogin() {
   $("app").classList.add("hidden"); $("login").classList.remove("hidden");
   $("loginbtn").disabled = false; $("loginbtn").textContent = "Log in";
-  document.title = "Campfire";
+  document.title = "Ember";
 }
 function showApp() {
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
@@ -1550,7 +1554,7 @@ async function joinVoice(chan) {
   try { await startAudio(); }
   catch (e) {
     stopAudio();
-    toast(e.name === "NotAllowedError" ? "Campfire needs microphone permission for voice chat (check the address bar)" : `Couldn't start voice: ${e.message}`, true);
+    toast(e.name === "NotAllowedError" ? "Ember needs microphone permission for voice chat (check the address bar)" : `Couldn't start voice: ${e.message}`, true);
     return;
   }
   V.chan = chan;
@@ -1707,7 +1711,7 @@ async function startVideo(kind) {
       stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: VIDEO.screen.fps } }, audio: false });
     }
   } catch (e) {
-    if (e.name !== "NotAllowedError" || kind === "camera") toast(e.name === "NotAllowedError" ? "Campfire needs camera permission (check the address bar)" : `Couldn't start: ${e.message}`, true);
+    if (e.name !== "NotAllowedError" || kind === "camera") toast(e.name === "NotAllowedError" ? "Ember needs camera permission (check the address bar)" : `Couldn't start: ${e.message}`, true);
     return;
   }
   const track = stream.getVideoTracks()[0];
@@ -1870,9 +1874,9 @@ function renderStage() {
 
 // ------------------------------------------------------------------ profile style: decorations, banners, effects
 // Same rules as effects.py in the app, so a card looks the same in both.
-const DECORATIONS = [["", "None"], ["flame", "Campfire flames"], ["gold", "Gold ring"], ["neon", "Neon"], ["rainbow", "Rainbow"],
+const DECORATIONS = [["", "None"], ["flame", "Flames"], ["gold", "Gold ring"], ["neon", "Neon"], ["rainbow", "Rainbow"],
   ["crown", "Crown"], ["halo", "Halo"], ["cat", "Cat ears"], ["hearts", "Hearts"], ["frost", "Frost"], ["leaves", "Leaf wreath"]];
-const EFFECTS = [["", "None"], ["snow", "Snow"], ["sparkles", "Sparkles"], ["hearts", "Floating hearts"], ["embers", "Campfire embers"],
+const EFFECTS = [["", "None"], ["snow", "Snow"], ["sparkles", "Sparkles"], ["hearts", "Floating hearts"], ["embers", "Embers"],
   ["confetti", "Confetti"], ["sakura", "Cherry blossoms"], ["bubbles", "Bubbles"], ["stars", "Starry night"]];
 const FX_COLORS = {
   snow: ["#ffffff", "#e3f2fd", "#bbdefb"], sparkles: ["#fff59d", "#ffffff", "#ffe082", "#b3e5fc"],
@@ -2027,7 +2031,7 @@ window.Campfire = S;
 function nativeCall(on, chan) {
   const Call = NATIVE && window.Capacitor.Plugins.Call;      // Android only: keeps the mic going in the background
   if (!Call) return;
-  (on ? Call.start({ title: `In ${chan && chan.startsWith("g:") ? "a call" : chan || "a call"}`, text: "Tap to go back to Campfire" }) : Call.stop())
+  (on ? Call.start({ title: `In ${chan && chan.startsWith("g:") ? "a call" : chan || "a call"}`, text: "Tap to go back to Ember" }) : Call.stop())
     .catch((e) => console.warn(e));
 }
 let nativeNotifId = 1;
@@ -2041,7 +2045,7 @@ if (NATIVE) {
   document.body.classList.add("native", "native-" + window.Capacitor.getPlatform());
   const P = window.Capacitor.Plugins;
   P.StatusBar?.setStyle({ style: "DARK" }).catch(() => { });
-  if (window.Capacitor.getPlatform() === "android") P.StatusBar?.setBackgroundColor({ color: "#1b1715" }).catch(() => { });
+  if (window.Capacitor.getPlatform() === "android") P.StatusBar?.setBackgroundColor({ color: "#100c22" }).catch(() => { });
   P.LocalNotifications?.requestPermissions().catch(() => { });
   P.LocalNotifications?.addListener("localNotificationActionPerformed", (a) => {
     const key = a.notification?.extra?.key; if (key && S.me) openConv(key);

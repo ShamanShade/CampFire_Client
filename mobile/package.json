@@ -2,7 +2,7 @@
   "name": "campfire-mobile",
   "private": true,
   "version": "1.0.0",
-  "description": "Campfire for Android and iPhone: the website packaged as an app with Capacitor",
+  "description": "Ember for Android and iPhone: the website packaged as an app with Capacitor",
   "scripts": {
     "web": "python3 ../tools/build_site.py www",
     "sync": "npm run web && npx cap sync"

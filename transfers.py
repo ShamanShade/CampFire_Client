@@ -1,5 +1,5 @@
 """
-File uploads and downloads for Campfire.
+File uploads and downloads for Ember.
 
 Each transfer opens its own connection to the server (logging in with transfer=True), so a
 big file never holds up chat, voice or video. If the connection drops, the transfer reconnects

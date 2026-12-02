@@ -1,8 +1,8 @@
 {
   "appId": "io.github.shamanshade.campfire",
-  "appName": "Campfire",
+  "appName": "Ember",
   "webDir": "www",
-  "backgroundColor": "#221d1a",
+  "backgroundColor": "#16112b",
   "android": {
     "allowMixedContent": false
   },
@@ -13,7 +13,7 @@
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 600,
-      "backgroundColor": "#221d1a",
+      "backgroundColor": "#01010b",
       "showSpinner": false
     },
     "Keyboard": {
@@ -21,7 +21,7 @@
       "resizeOnFullScreen": true
     },
     "LocalNotifications": {
-      "iconColor": "#f0782f"
+      "iconColor": "#9b3fd1"
     },
     "SystemBars": {
       "style": "DARK",

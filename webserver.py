@@ -1,5 +1,5 @@
 """
-Campfire in a web browser.
+Ember in a web browser.
 
 The server's normal port (55555) also answers web browsers, so nothing extra needs forwarding:
 - http://SERVER:55555/          the web app (web/index.html, app.js, app.css)

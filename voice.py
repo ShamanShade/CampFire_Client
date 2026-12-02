@@ -1,5 +1,5 @@
 """
-Voice chat for Campfire.
+Voice chat for Ember.
 
 Audio is captured from the microphone in 20 ms frames (48 kHz mono), compressed with
 Opus, and sent to the server as base64 inside the normal chat connection. Audio from

@@ -1,5 +1,5 @@
 """
-Where Campfire connects. Change these if your server's address changes, then push to GitHub
+Where Ember connects. Change these if your server's address changes, then push to GitHub
 (the Windows app is rebuilt, and people get the update).
 
 Shared by the chat app (campfire_client.py) and the server window's "Can friends connect?" check.

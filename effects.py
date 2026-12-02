@@ -18,11 +18,11 @@ from PyQt6.QtWidgets import QWidget
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 DECO_DIR = os.path.join(BASE, "decorations")
 
-DECORATIONS = [("", "None"), ("flame", "Campfire flames"), ("gold", "Gold ring"), ("neon", "Neon"),
+DECORATIONS = [("", "None"), ("flame", "Flames"), ("gold", "Gold ring"), ("neon", "Neon"),
                ("rainbow", "Rainbow"), ("crown", "Crown"), ("halo", "Halo"), ("cat", "Cat ears"),
                ("hearts", "Hearts"), ("frost", "Frost"), ("leaves", "Leaf wreath")]
 EFFECTS = [("", "None"), ("snow", "Snow"), ("sparkles", "Sparkles"), ("hearts", "Floating hearts"),
-           ("embers", "Campfire embers"), ("confetti", "Confetti"), ("sakura", "Cherry blossoms"),
+           ("embers", "Embers"), ("confetti", "Confetti"), ("sakura", "Cherry blossoms"),
            ("bubbles", "Bubbles"), ("stars", "Starry night")]
 AVATAR_SHARE = 0.8              # the avatar is the middle 80% of a decoration's square
 

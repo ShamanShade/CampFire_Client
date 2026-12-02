@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Campfire Server on a rented Linux server (Vultr, Hetzner, DigitalOcean... Ubuntu or Debian).
+# Ember Server on a rented Linux server (Vultr, Hetzner, DigitalOcean... Ubuntu or Debian).
 #
 # On the server, as root:
 #   curl -fsSL https://raw.githubusercontent.com/ShamanShade/CampFire_Client/main/tools/install_server.sh | bash -s -- --duckdns campfire-gh0st --admin YourName
@@ -40,7 +40,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq python3 python3-cryptography git ca-certificates >/dev/null
 
-echo "==> Getting Campfire"
+echo "==> Getting Ember"
 id campfire >/dev/null 2>&1 || useradd --system --home-dir /opt/campfire --shell /usr/sbin/nologin campfire
 mkdir -p /opt/campfire "$DATA"
 if [ -d "$APP/.git" ]; then
@@ -68,7 +68,7 @@ ARGS="--nogui --port $PORT --db $DATA/campfire.db --files $DATA/campfire_files -
 [ -n "$ADMIN" ] && ARGS="$ARGS --admin $ADMIN"
 cat > /etc/systemd/system/campfire.service <<EOF
 [Unit]
-Description=Campfire chat server
+Description=Ember chat server
 After=network-online.target
 Wants=network-online.target
 
@@ -94,11 +94,11 @@ fi
 sleep 2
 if systemctl is-active -q campfire; then
   echo
-  echo "Campfire Server is running on port $PORT."
+  echo "Ember Server is running on port $PORT."
   echo "  Log:     journalctl -u campfire -f"
   echo "  Restart: systemctl restart campfire"
   echo "  Update:  Admin > Update server... in the app (or run this script again)"
 else
-  echo "Campfire Server didn't start. See: journalctl -u campfire -n 50" >&2
+  echo "Ember Server didn't start. See: journalctl -u campfire -n 50" >&2
   exit 1
 fi

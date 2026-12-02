@@ -1,5 +1,5 @@
 """
-Campfire server window.
+Ember server window.
 
 Opens when you run `python server.py` (use --nogui for the old console mode). The chat
 server runs on a background thread inside this window; closing the window stops it.
@@ -120,7 +120,7 @@ class ServerThread(QObject):
             self.loop = None
             msg = str(e)
             if isinstance(e, OSError) and e.errno in (98, 10048):
-                msg = f"Port {port} is already in use - is another Campfire server already running?"
+                msg = f"Port {port} is already in use - is another Ember server already running?"
             self._emit("started", False, msg)
             loop.close()
             return
@@ -281,7 +281,7 @@ class ServerWindow(QMainWindow):
         self.snap: dict = {}
         self.busy = False
 
-        self.setWindowTitle("Campfire Server")
+        self.setWindowTitle("Ember Server")
         if os.path.exists(ICON):
             self.setWindowIcon(QIcon(ICON))
         self.resize(1000, 680)
@@ -385,11 +385,11 @@ class ServerWindow(QMainWindow):
             server_update.cleanup()
         if getattr(args, "updated", False):
             log.info("Updated: %s", server_update.describe())
-            self.statusBar().showMessage(f"Campfire Server updated - {server_update.describe()}", 15000)
+            self.statusBar().showMessage(f"Ember Server updated - {server_update.describe()}", 15000)
         if getattr(args, "update_failed", False):
             QTimer.singleShot(500, lambda: QMessageBox.warning(
                 self, "Update server", "The update didn't finish, so the server is still on the old version.\n\n"
-                "Close Campfire (the chat app) if it's running from this folder, then try Update server again. "
+                "Close Ember (the chat app) if it's running from this folder, then try Update server again. "
                 "Details are in campfire_update.log."))
         if prefs.value("update/check", True, type=bool):
             QTimer.singleShot(4000, self.check_updates)
@@ -619,7 +619,7 @@ class ServerWindow(QMainWindow):
             open(probe, "w").close()
             os.remove(probe)
         except OSError as e:
-            QMessageBox.warning(self, "Storage folder", f"Campfire can't write to that folder: {e}")
+            QMessageBox.warning(self, "Storage folder", f"Ember can't write to that folder: {e}")
             return
 
         files = stored_files(old)
@@ -680,7 +680,7 @@ class ServerWindow(QMainWindow):
     def delete_file(self):
         rows = self.files_table.selectionModel().selectedRows()
         if not rows or not self.st.running:
-            QMessageBox.information(self, "Campfire Server", "Select a file first.")
+            QMessageBox.information(self, "Ember Server", "Select a file first.")
             return
         f = self.snap["files_list"][rows[0].row()]
         if QMessageBox.question(self, "Delete file", f"Delete {f['name']} ({human_size(f['size'])})?") \
@@ -723,7 +723,7 @@ class ServerWindow(QMainWindow):
         row.addStretch()
         v.addLayout(row)
         self.net_result = QLabel("Press <b>Test now</b> while the server is running. It asks an outside service "
-                                 "to connect to you, exactly like a friend's Campfire does.")
+                                 "to connect to you, exactly like a friend's Ember does.")
         self.net_result.setWordWrap(True)
         self.net_result.setTextFormat(Qt.TextFormat.RichText)
         self.net_result.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -740,7 +740,7 @@ class ServerWindow(QMainWindow):
     def show_net_info(self):
         port = self.port.value()
         self.net_info.setText(
-            f"Friends' Campfire connects to <b>{campfire_config.SERVER_HOST}:{campfire_config.SERVER_PORT}</b>. "
+            f"Friends' Ember connects to <b>{campfire_config.SERVER_HOST}:{campfire_config.SERVER_PORT}</b>. "
             f"This PC on your home network is <b>{netcheck.lan_ip()}</b>; the server listens on port <b>{port}</b>."
             + ("" if port == campfire_config.SERVER_PORT else
                f"<br><span style='color:#f23f42'>The app uses port {campfire_config.SERVER_PORT} but the server is "
@@ -758,7 +758,7 @@ class ServerWindow(QMainWindow):
 
     def run_net_test(self):
         if not self.st.running:
-            QMessageBox.information(self, "Campfire Server", "Start the server first, then test.")
+            QMessageBox.information(self, "Ember Server", "Start the server first, then test.")
             return
         port = self.port.value()
         self.test_btn.setEnabled(False)
@@ -791,7 +791,7 @@ class ServerWindow(QMainWindow):
             lines.append(f"<span style='color:{bad_c}'>\u2718 Port {port} can't be reached from the internet "
                          f"(your address is {res['ip']}).</span>")
         if same_ip:
-            lines.append(f"<span style='color:{ok_c}'>\u2714 Campfire connects to the right address "
+            lines.append(f"<span style='color:{ok_c}'>\u2714 Ember connects to the right address "
                          f"({campfire_config.SERVER_HOST}).</span>")
         else:
             if campfire_config.SERVER_HOST.endswith(".duckdns.org"):
@@ -800,15 +800,15 @@ class ServerWindow(QMainWindow):
                              f"every 5 minutes once https is set up (Settings tab, with your DuckDNS token).</span>")
             else:
                 lines.append(f"<span style='color:{bad_c}'>\u2718 Your internet address is now <b>{res['ip']}</b>, but "
-                             f"Campfire connects to <b>{campfire_config.SERVER_HOST}</b>. Your address has changed, so "
-                             f"Campfire needs updating: change SERVER_HOST in campfire_config.py to {res['ip']} and push "
+                             f"Ember connects to <b>{campfire_config.SERVER_HOST}</b>. Your address has changed, so "
+                             f"Ember needs updating: change SERVER_HOST in campfire_config.py to {res['ip']} and push "
                              f"(or ask Claude to).</span>")
         fw = res.get("firewall")
         if fw == "blocked":
-            lines.append(f"<span style='color:{bad_c}'>\u2718 Windows Firewall is blocking Campfire Server. "
+            lines.append(f"<span style='color:{bad_c}'>\u2718 Windows Firewall is blocking Ember Server. "
                          f"Click <b>Allow through Windows Firewall</b>.</span>")
         elif fw == "missing" and not res["reachable"]:
-            lines.append("Windows Firewall has no rule for Campfire yet: click <b>Allow through Windows Firewall</b>.")
+            lines.append("Windows Firewall has no rule for Ember yet: click <b>Allow through Windows Firewall</b>.")
         if res["reachable"] and same_ip:
             lines.append(f"<b style='color:{ok_c}'>Friends can connect.</b>")
             self.net_help.setText("")
@@ -884,7 +884,7 @@ class ServerWindow(QMainWindow):
 
         v.addSpacing(18)
         v.addWidget(QLabel("<b>Website and voice in the browser (https)</b>"))
-        info = QLabel("The Campfire website lives on GitHub. Browsers only let an https page talk to an https "
+        info = QLabel("The Ember website lives on GitHub. Browsers only let an https page talk to an https "
                       "server, and only allow the microphone on https, so this server needs a free name and "
                       "certificate:<br>1. Go to <a href='https://www.duckdns.org'>duckdns.org</a>, sign in with "
                       "GitHub and add a name (e.g. <i>campfire-shaman</i>).<br>2. Paste the name and the token "
@@ -925,7 +925,7 @@ class ServerWindow(QMainWindow):
 
         v.addSpacing(18)
         v.addWidget(QLabel("<b>Updates</b>"))
-        info = QLabel("The Campfire app updates itself, but the server is separate: update it here so it "
+        info = QLabel("The Ember app updates itself, but the server is separate: update it here so it "
                       "understands everything the newest app can do. People online are disconnected for a "
                       "few seconds and reconnect by themselves. Accounts, messages and files are kept.")
         info.setWordWrap(True)
@@ -943,7 +943,7 @@ class ServerWindow(QMainWindow):
 
         v.addSpacing(18)
         v.addWidget(QLabel("<b>Bring in an old server</b>"))
-        info = QLabel("Moving to a new copy of Campfire Server (like the installer)? Pick the folder of the old "
+        info = QLabel("Moving to a new copy of Ember Server (like the installer)? Pick the folder of the old "
                       "server - the one with campfire.db in it - to copy its accounts, messages, channels, "
                       "settings and uploaded files here. This server's current data is backed up first.")
         info.setWordWrap(True)
@@ -980,7 +980,7 @@ class ServerWindow(QMainWindow):
 
     def save_giphy(self):
         if not self.st.running:
-            QMessageBox.information(self, "Campfire Server", "Start the server first.")
+            QMessageBox.information(self, "Ember Server", "Start the server first.")
             return
         key = self.giphy_input.text().strip()
         self.run(self.st.server.set_giphy_key, key,
@@ -1019,7 +1019,7 @@ class ServerWindow(QMainWindow):
 
     def save_duckdns(self):
         if not self.st.running:
-            QMessageBox.information(self, "Campfire Server", "Start the server first.")
+            QMessageBox.information(self, "Ember Server", "Start the server first.")
             return
         dlg = QProgressDialog("Setting up https - getting a free certificate (about a minute)...", None, 0, 0, self)
         dlg.setWindowTitle("https")
@@ -1134,7 +1134,7 @@ class ServerWindow(QMainWindow):
         if res.get("available"):
             self.update_state.setText(f"{server_update.describe()} - update available ({res['detail']})")
             self.update_text.setText(f"<b>A server update is available</b> ({res['detail']}). "
-                                     "Update so the server works with the newest Campfire app.")
+                                     "Update so the server works with the newest Ember app.")
             self.update_btn.setText("Update server")
             self.update_bar.show()
         else:
@@ -1184,7 +1184,7 @@ class ServerWindow(QMainWindow):
         self.update_btn.setEnabled(False)
         dlg = QProgressDialog("Getting the newest code (git pull)..." if m == "git" else "Downloading the update...",
                               None, 0, 0 if m == "git" else 1000, self)
-        dlg.setWindowTitle("Updating Campfire Server")
+        dlg.setWindowTitle("Updating Ember Server")
         dlg.setMinimumDuration(0)
         dlg.show()
         self.update_dlg = dlg
@@ -1219,7 +1219,7 @@ class ServerWindow(QMainWindow):
         if self.st.running:
             self.st.stop(restarting=True)
         if not QProcess.startDetached(cmd[0], cmd[1:], server_update.APP_DIR)[0]:
-            QMessageBox.warning(self, "Campfire Server", "Couldn't start the new server. Start it again by hand.")
+            QMessageBox.warning(self, "Ember Server", "Couldn't start the new server. Start it again by hand.")
         logging.getLogger().removeHandler(self.bridge)
         self.restarting = True
         QApplication.quit()
@@ -1247,7 +1247,7 @@ class ServerWindow(QMainWindow):
     def show_addresses(self):
         port = self.port.value()
         ips = lan_addresses()
-        parts = [f"This PC: Campfire connects to 127.0.0.1:{port} by itself"]
+        parts = [f"This PC: Ember connects to 127.0.0.1:{port} by itself"]
         if ips:
             parts.append("Your network: " + ", ".join(f"{ip}:{port}" for ip in ips))
         parts.append("Friends use your public IP - forward TCP port %d on your router to %s" %
@@ -1308,7 +1308,7 @@ class ServerWindow(QMainWindow):
     def run(self, fn, *args, after=None, **kw):
         fut = self.st.call(fn, *args, **kw)
         if fut is None:
-            QMessageBox.information(self, "Campfire Server", "Start the server first.")
+            QMessageBox.information(self, "Ember Server", "Start the server first.")
             return
 
         def done(f):
@@ -1328,7 +1328,7 @@ class ServerWindow(QMainWindow):
             if text:
                 self.statusBar().showMessage(text, 6000)
             if not ok and text:
-                QMessageBox.warning(self, "Campfire Server", text)
+                QMessageBox.warning(self, "Ember Server", text)
         self.refresh()
 
     def refresh(self):
@@ -1435,7 +1435,7 @@ class ServerWindow(QMainWindow):
     def need_selection(self, tbl):
         name = self.selected_name(tbl)
         if not name:
-            QMessageBox.information(self, "Campfire Server", "Select someone in the list first.")
+            QMessageBox.information(self, "Ember Server", "Select someone in the list first.")
         return name
 
     def on_selected(self, tbl, cmd, **kw):

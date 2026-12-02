@@ -3,7 +3,7 @@ Helps the server owner work out (and fix) why friends can't connect.
 
 - check_from_internet(port): asks an outside service (ifconfig.co) for this network's public IP
   address and whether it can open a connection to that port. That's exactly what a friend's
-  Campfire does.
+  Ember does.
 - UPnP: most home routers let programs on the network ask them to forward a port. open_port()
   finds the router (SSDP), then asks it to forward TCP <port> to this PC (AddPortMapping).
 - Windows Firewall: allow_through_firewall() adds an inbound rule for the port (and removes

@@ -1,9 +1,9 @@
-# Campfire on Google Play and the App Store
+# Ember on Google Play and the App Store
 
 The phone apps are the website (`web/`) packaged with Capacitor (`mobile/`). GitHub builds them
 on every push (`.github/workflows/mobile.yml`), so you don't need Android Studio or a Mac.
 
-- **Right now:** every build puts an installable **Campfire.apk** on the
+- **Right now:** every build puts an installable **Ember.apk** on the
   [mobile pre-release](https://github.com/ShamanShade/CampFire_Client/releases/tag/mobile).
   Open that page on an Android phone, tap the file, and allow installs from your browser.
 - **Google Play and the App Store:** follow the steps below once. After that, every push sends a
@@ -45,9 +45,9 @@ or give the reviewers an invite code in the notes). Put something in #general so
    | `ANDROID_KEY_PASSWORD` | the key password (the same one, unless you typed a different one) |
 
    Then re-run **Mobile apps** (Actions tab > Mobile apps > Run workflow). The pre-release now also
-   has **Campfire.aab**, signed with your key.
-4. **Create the app** in Play Console: name *Campfire*, app, free. Go to *Test and release >
-   Testing > Internal testing*, create a release, and upload **Campfire.aab** by hand (Google wants
+   has **Ember.aab**, signed with your key.
+4. **Create the app** in Play Console: name *Ember*, app, free. Go to *Test and release >
+   Testing > Internal testing*, create a release, and upload **Ember.aab** by hand (Google wants
    the very first one uploaded by hand). Accept *Play App Signing*.
 5. **App content** (Play Console > Policy > App content):
    - *Privacy policy:* `https://shamanshade.github.io/CampFire_Client/privacy.html`
@@ -59,7 +59,7 @@ or give the reviewers an invite code in the notes). Put something in #general so
    - *Data safety:* collected = username and password (account), messages and photos/files
      (app activity, user content), IP address (for abuse prevention). Not shared, encrypted in
      transit (the app uses HTTPS), users can ask for deletion (in the app). No ads, no analytics.
-   - *Foreground service:* Campfire uses a *microphone* foreground service so voice calls keep
+   - *Foreground service:* Ember uses a *microphone* foreground service so voice calls keep
      working when you switch apps. Google asks for a short video: record joining a voice channel,
      going to the home screen, and still talking.
 6. **Store listing:** short description, full description, the icon (`mobile/store/icon-512.png`),
@@ -75,7 +75,7 @@ or give the reviewers an invite code in the notes). Put something in #general so
 ## 3. App Store (iPhone)
 
 1. **Apple Developer Program:** <https://developer.apple.com/programs/>, $99/year. No Mac needed.
-2. **App Store Connect > Apps > +** New App: iOS, name *Campfire*, bundle ID
+2. **App Store Connect > Apps > +** New App: iOS, name *Ember*, bundle ID
    `io.github.shamanshade.campfire` (register it first under *Certificates, Identifiers & Profiles >
    Identifiers* if it isn't listed), SKU `campfire`.
 3. **API key** so GitHub can sign and upload: App Store Connect > Users and Access > Integrations >
@@ -96,7 +96,7 @@ or give the reviewers an invite code in the notes). Put something in #general so
    calls - not stored), identifiers (username), not used for tracking.
 7. **Version page:** screenshots (6.9" iPhone, at least 1), description, keywords, support URL
    (`https://github.com/ShamanShade/CampFire_Client/issues` works), pick the TestFlight build.
-8. **Review notes:** the reviewer account from step 1, and: "Campfire is a chat app for friend
+8. **Review notes:** the reviewer account from step 1, and: "Ember is a chat app for friend
    groups: text channels, direct messages, voice and video calls. Report: press and hold a
    message > Report. Block: press and hold a person > Block. Moderators see reports in Settings >
    Reports. Delete account: Settings > Delete account."
@@ -104,7 +104,7 @@ or give the reviewers an invite code in the notes). Put something in #general so
 
 ### Apple's biggest risk: "just a website" (guideline 4.2)
 
-Apple rejects apps that feel like a website in a box. Campfire has native permissions, background
+Apple rejects apps that feel like a website in a box. Ember has native permissions, background
 voice and notifications, which helps. **Push notifications** (next to add, needs a free Firebase
 project) help most. If Apple rejects for 4.2, reply in App Store Connect explaining the voice and
 video calling, and we can add more native features.

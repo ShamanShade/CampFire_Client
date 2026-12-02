@@ -49,10 +49,11 @@ def main(shots=None):
         if shots:
             a.open_conv("#general")
             a.grab().save(os.path.join(shots, "theme_light.png"))
-        cc.settings.setValue("look/theme", "Campfire")
+        cc.settings.setValue("look/theme", "Campfire")          # the old theme's name: now Ember
         cc.apply_appearance(app)
+        assert cc.appearance()["theme"] == "Ember" and cc.THEMES["Ember"]["bg"] in app.styleSheet()
         if shots:
-            a.grab().save(os.path.join(shots, "theme_campfire.png"))
+            a.grab().save(os.path.join(shots, "theme_ember.png"))
         cc.settings.setValue("look/theme", "Dark")
         cc.apply_appearance(app)
 
