@@ -1066,6 +1066,11 @@ function upload(file, conv) {
 
 // ------------------------------------------------------------------ popups
 function closePops() { document.querySelectorAll(".pop").forEach((p) => p.remove()); S.card = null; S.reactTarget = null; }
+// a pop-up that grew after it was placed (a picture loaded): move it back up onto the screen
+function keepOnScreen(pop) {
+  const r = pop.getBoundingClientRect();
+  if (r.bottom > innerHeight - 8) pop.style.top = Math.max(8, innerHeight - r.height - 8) + "px";
+}
 function place(pop, x, y) {
   document.body.append(pop);
   const r = pop.getBoundingClientRect();
@@ -1105,7 +1110,7 @@ function fillCard(info) {
   const fx = el("canvas", { class: "fx" });
   card.replaceChildren(
     el("div", { class: "banner" + (bannerSrc ? " pic" : ""), style: { background: info.banner_color || shade(S.colors[name] || nameColor(name), 0.6) } },
-      bannerSrc ? el("img", { src: bannerSrc, alt: "" }) : null),
+      bannerSrc ? el("img", { src: bannerSrc, alt: "", onload: () => keepOnScreen(card) }) : null),
     el("div", { class: "cavw" }, el("img", { class: "cav", src: avatarUrl(name), alt: "" }), deco ? el("img", { class: "deco", src: `deco/${deco}.svg`, alt: "" }) : null),
     el("div", { class: "in" },
       el("div", { class: "cname", style: { color } }, name, info.admin ? el("span", { class: "star", style: { fontSize: ".7em" }, text: ` ${ADMIN_BADGE} Admin` }) : null),
